@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
 import { imageStore, type ImageStore } from './storage.ts'
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024
@@ -36,10 +38,17 @@ export function contentTypeForImage(imageName: string): string {
   return 'image/jpeg'
 }
 
+export async function reencodeImage(bytes: Buffer, kind: ImageKind): Promise<Buffer> {
+  const image = sharp(bytes, { failOn: 'error' }).rotate()
+  if (kind.extension === 'png') return image.png().toBuffer()
+  if (kind.extension === 'webp') return image.webp().toBuffer()
+  return image.jpeg({ quality: 85 }).toBuffer()
+}
+
 export function createImagesService(store: ImageStore = imageStore) {
   return {
-    async save(pinId: string, bytes: Buffer, kind: ImageKind): Promise<string> {
-      const imageName = `${pinId}.${kind.extension}`
+    async save(bytes: Buffer, kind: ImageKind): Promise<string> {
+      const imageName = `${randomUUID()}.${kind.extension}`
       await store.save(imageName, bytes)
       return imageName
     },

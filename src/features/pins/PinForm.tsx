@@ -7,16 +7,26 @@ import {
   placeKey,
   SAME_SPOT_RADIUS_M,
 } from './duplicates'
+import { PIN_CATEGORIES } from '../../../shared/pins/categories'
+import { formatPinCategory } from './categoryLabels'
 import type { NewPin, SharedPin } from './types'
 
 type PinFormProps = {
   draftPin: Coordinates | null
   pins: SharedPin[]
+  pendingPin?: SharedPin | null
   onSave: (input: NewPin, image: File | null) => Promise<void>
   onCancel: () => void
 }
 
-export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
+export function PinForm({
+  draftPin,
+  pins,
+  pendingPin = null,
+  onSave,
+  onCancel,
+}: PinFormProps) {
+  const [category, setCategory] = useState('')
   const [title, setTitle] = useState('')
   const [details, setDetails] = useState('')
   const [image, setImage] = useState<File | null>(null)
@@ -28,9 +38,10 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
     () => (draftPin ? listNearbyPins(draftPin, pins) : []),
     [draftPin, pins],
   )
-  const duplicatePin = draftPin
-    ? findDuplicatePin({ title, lat: draftPin.lat, lng: draftPin.lng }, pins)
-    : null
+  const duplicatePin =
+    draftPin && !pendingPin
+      ? findDuplicatePin({ title, lat: draftPin.lat, lng: draftPin.lng }, pins)
+      : null
 
   function chooseImage(file: File | null) {
     if (imagePreview) URL.revokeObjectURL(imagePreview)
@@ -61,14 +72,23 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
       setFormError(duplicatePinError(duplicatePin))
       return
     }
+    if (pendingPin && !image) {
+      setFormError('Add the photo to finish this pin.')
+      return
+    }
+    if (!pendingPin && !category) {
+      setFormError('Choose a category.')
+      return
+    }
 
     setSaving(true)
     setFormError(null)
     try {
       await onSave(
         {
-          title,
-          details,
+          category: (pendingPin?.category ?? category) as NewPin['category'],
+          title: pendingPin?.title ?? title,
+          details: pendingPin?.details ?? details,
           lat: draftPin.lat,
           lng: draftPin.lng,
         },
@@ -102,9 +122,8 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
         ) : (
           <ul>
             {nearbyPins.map((pin) => {
-              const sameTitle =
-                Boolean(title.trim()) &&
-                placeKey(pin.title) === placeKey(title)
+              const titleKey = placeKey(title)
+              const sameTitle = Boolean(titleKey) && placeKey(pin.title) === titleKey
               const sameSpot = pin.distanceKm * 1000 <= SAME_SPOT_RADIUS_M
               return (
                 <li
@@ -123,19 +142,37 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
         )}
       </section>
       <label>
+        Category
+        <select
+          required
+          value={pendingPin?.category ?? category}
+          disabled={Boolean(pendingPin)}
+          onChange={(event) => setCategory(event.target.value)}
+        >
+          <option value="">Choose one</option>
+          {PIN_CATEGORIES.map((name) => (
+            <option key={name} value={name}>
+              {formatPinCategory(name)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Title
         <input
-          value={title}
+          value={pendingPin?.title ?? title}
           maxLength={80}
+          disabled={Boolean(pendingPin)}
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
       <label>
         Details
         <textarea
-          value={details}
+          value={pendingPin?.details ?? details}
           maxLength={500}
           rows={3}
+          disabled={Boolean(pendingPin)}
           onChange={(event) => setDetails(event.target.value)}
         />
       </label>
@@ -152,6 +189,9 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
       {imagePreview ? (
         <img className="pin-image-preview" src={imagePreview} alt="" />
       ) : null}
+      {pendingPin ? (
+        <p className="pin-hint">The pin is saved. Retry the photo to finish.</p>
+      ) : null}
       {duplicatePin ? (
         <p className="form-error">{duplicatePinError(duplicatePin)}</p>
       ) : null}
@@ -161,7 +201,7 @@ export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
         className="primary-button"
         disabled={saving || Boolean(duplicatePin)}
       >
-        {saving ? 'Saving…' : 'Save pin'}
+        {saving ? 'Saving…' : pendingPin ? 'Retry photo' : 'Save pin'}
       </button>
     </form>
   )

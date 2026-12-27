@@ -3,8 +3,12 @@ import { stat } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import path from 'node:path'
 import { requestPath, sendJson } from './core/http.ts'
+import { handleAuthRequest } from './modules/auth/index.ts'
+import { handleAdminRequest } from './modules/admin/routes.ts'
 import { handlePinImageRead, handlePinImageUpload } from './modules/images/index.ts'
 import { handlePinsRequest } from './modules/pins/index.ts'
+import { handleLeaderboardRequest } from './modules/gamification/routes.ts'
+import { handleSocialRequest } from './modules/social/routes.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const SERVE_STATIC = process.env.SERVE_STATIC === '1'
@@ -61,12 +65,45 @@ async function serveStatic(reqUrl: string, res: ServerResponse) {
 const server = createServer((req, res) => {
   const url = requestPath(req.url ?? '/')
 
+  if (url === '/api/leaderboard') {
+    void handleLeaderboardRequest(req, res)
+    return
+  }
+
   if (url === '/api/pins') {
     void handlePinsRequest(req, res).catch(() => {
       if (!res.headersSent) {
         sendJson(res, 500, { error: 'Could not save or load pins.' })
       }
     })
+    return
+  }
+
+  const authRoute = url.match(/^\/api\/auth\/(login|register|logout|me)$/)
+  if (authRoute) {
+    void handleAuthRequest(req, res, authRoute[1] as 'login' | 'register' | 'logout' | 'me')
+    return
+  }
+
+  const adminRoute = url.match(/^\/api\/admin\/(review-pins)$/)
+  if (adminRoute) {
+    void handleAdminRequest(req, res, adminRoute[1])
+    return
+  }
+
+  const adminAction = url.match(/^\/api\/admin\/(hide-pin|hide-comment)\/([0-9a-f-]{36})$/)
+  if (adminAction) {
+    void handleAdminRequest(req, res, adminAction[1], adminAction[2])
+    return
+  }
+
+  if (/^\/api\/pins\/[0-9a-f-]{36}\/(comments|reactions|confirmations|report)$/.test(url)) {
+    void handleSocialRequest(req, res, url)
+    return
+  }
+
+  if (/^\/api\/comments\/[0-9a-f-]{36}\/(reactions|report)$/.test(url)) {
+    void handleSocialRequest(req, res, url)
     return
   }
 

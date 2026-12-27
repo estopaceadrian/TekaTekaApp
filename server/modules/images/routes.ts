@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { visitorKey } from '../../core/clientIp.ts'
 import {
   BodyTooLargeError,
   allowCors,
@@ -6,12 +7,17 @@ import {
   readBody,
   sendJson,
 } from '../../core/http.ts'
+import { allowWrite } from '../../core/rateLimit.ts'
+import { auth } from '../auth/routes.ts'
 import { pinsService, type PinsService } from '../pins/index.ts'
+import { readSessionToken } from '../../core/session.ts'
+import { readUploadToken } from '../pins/uploadToken.ts'
 import {
   MAX_IMAGE_BYTES,
   contentTypeForImage,
   detectImage,
   imagesService,
+  reencodeImage,
   type ImagesService,
 } from './service.ts'
 
@@ -34,6 +40,30 @@ export async function handlePinImageUpload(
     return
   }
 
+  if (!allowWrite(`image:${visitorKey(req)}`)) {
+    sendJson(res, 429, { error: 'Too many pin images saved. Try again in a few minutes.' })
+    return
+  }
+
+  const sessionUser = auth.userForToken(readSessionToken(req))
+  const uploadState = pins.canUploadImage(
+    pinId,
+    readUploadToken(req.headers['x-pin-upload-token']),
+    sessionUser?.id ?? null,
+  )
+  if (uploadState === 'missing') {
+    sendJson(res, 404, { error: 'Pin not found.' })
+    return
+  }
+  if (uploadState === 'forbidden') {
+    sendJson(res, 403, { error: 'Only the pin creator can add this photo.' })
+    return
+  }
+  if (uploadState === 'taken') {
+    sendJson(res, 409, { error: 'This pin already has a photo.' })
+    return
+  }
+
   let bytes: Buffer
   try {
     bytes = await readBody(req, MAX_IMAGE_BYTES, 'Image is too large.')
@@ -51,10 +81,19 @@ export async function handlePinImageUpload(
     return
   }
 
-  const imageName = await images.save(pinId, bytes, kind)
+  let encoded: Buffer
+  try {
+    encoded = await reencodeImage(bytes, kind)
+  } catch {
+    sendJson(res, 400, { error: 'Use a JPEG, PNG, or WebP image.' })
+    return
+  }
+
+  const imageName = await images.save(encoded, kind)
   const pin = pins.attachImage(pinId, imageName)
   if (!pin) {
-    sendJson(res, 404, { error: 'Pin not found.' })
+    await images.remove(imageName)
+    sendJson(res, 409, { error: 'This pin already has a photo.' })
     return
   }
 

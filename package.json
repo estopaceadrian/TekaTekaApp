@@ -9,7 +9,7 @@
     "dev:web": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test server/core/*.test.ts server/modules/pins/*.test.ts",
+    "test": "node --test server/core/*.test.ts server/modules/gamification/*.test.ts server/modules/auth/*.test.ts server/modules/pins/*.test.ts server/modules/images/*.test.ts server/modules/social/*.test.ts server/modules/admin/*.test.ts",
     "preview": "vite preview",
     "start": "SERVE_STATIC=1 node server/index.ts"
   },
@@ -17,7 +17,8 @@
     "leaflet": "1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-leaflet": "5.0.0"
+    "react-leaflet": "5.0.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",

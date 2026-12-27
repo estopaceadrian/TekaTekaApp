@@ -1,4 +1,13 @@
-export function AppHeader() {
+import type { PublicUser } from '../features/auth/types'
+import { UserBadgeStrip } from '../features/gamification'
+
+type AppHeaderProps = {
+  user?: PublicUser | null
+  onOpenLogin?: () => void
+  onLogout?: () => void
+}
+
+export function AppHeader({ user = null, onOpenLogin, onLogout }: AppHeaderProps) {
   return (
     <header className="topbar">
       <a className="brand" href="/">
@@ -13,7 +22,32 @@ export function AppHeader() {
         </span>
         TekaTeka
       </a>
-      <p className="topbar-note">Philippines map</p>
+      {onOpenLogin && onLogout ? (
+        <div className="topbar-actions">
+          {user ? (
+            <>
+              <div className="user-profile-chip">
+                <span className="user-chip">
+                  {user.username}
+                  <span className="user-points" aria-label={`${user.points} points`}>
+                    {user.points} pts
+                  </span>
+                </span>
+                <UserBadgeStrip badges={user.badges} compact />
+              </div>
+              <button type="button" className="secondary-button" onClick={onLogout}>
+                Log out
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary-button primary-button-compact" onClick={onOpenLogin}>
+              Log in
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="topbar-note">Philippines map</p>
+      )}
     </header>
   )
 }

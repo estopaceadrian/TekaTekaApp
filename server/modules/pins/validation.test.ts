@@ -7,6 +7,7 @@ describe('parseNewPin', () => {
     assert.deepEqual(
       parseNewPin(
         JSON.stringify({
+          category: 'market',
           title: '  Public market  ',
           details: '  Open until evening.  ',
           lat: 16.0656,
@@ -14,6 +15,7 @@ describe('parseNewPin', () => {
         }),
       ),
       {
+        category: 'market',
         title: 'Public market',
         details: 'Open until evening.',
         lat: 16.0656,
@@ -26,6 +28,7 @@ describe('parseNewPin', () => {
     assert.equal(
       parseNewPin(
         JSON.stringify({
+          category: 'other',
           title: 'Far note',
           details: 'Outside the map.',
           lat: 40,
@@ -40,6 +43,7 @@ describe('parseNewPin', () => {
     assert.equal(
       parseNewPin(
         JSON.stringify({
+          category: 'other',
           title: 'Public market',
           details: '   ',
           lat: 16.0656,
@@ -47,6 +51,27 @@ describe('parseNewPin', () => {
         }),
       ),
       'Add details for the pin.',
+    )
+  })
+
+  it('accepts checkpoint or LTO wording in a pin', () => {
+    assert.deepEqual(
+      parseNewPin(
+        JSON.stringify({
+          category: 'other',
+          title: 'LTO Checkpoints',
+          details: 'Checkpoint for motors.',
+          lat: 16.0656,
+          lng: 120.3522,
+        }),
+      ),
+      {
+        category: 'other',
+        title: 'LTO Checkpoints',
+        details: 'Checkpoint for motors.',
+        lat: 16.0656,
+        lng: 120.3522,
+      },
     )
   })
 })

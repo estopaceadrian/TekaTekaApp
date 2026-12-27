@@ -1,100 +1,15 @@
-import type { NewPin, SharedPin } from './types.ts'
-
-export const SAME_SPOT_RADIUS_M = 25
-export const SAME_AREA_RADIUS_M = 200
-export const NEARBY_VERIFY_RADIUS_KM = 0.5
-export const DUPLICATE_RADIUS_KM = SAME_AREA_RADIUS_M / 1000
-
-export type DuplicateMatch = {
-  pin: SharedPin
-  reason: 'location' | 'title'
-}
-
-type Point = {
-  lat: number
-  lng: number
-}
-
-export function toCartesianMeters(point: Point): { x: number; y: number } {
-  return {
-    x: point.lng * 111320 * Math.cos((point.lat * Math.PI) / 180),
-    y: point.lat * 111320,
-  }
-}
-
-export function cartesianDistanceMeters(from: Point, to: Point): number {
-  const start = toCartesianMeters(from)
-  const end = toCartesianMeters(to)
-  return Math.hypot(end.x - start.x, end.y - start.y)
-}
-
-export function normalizePinTitle(title: string): string {
-  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '')
-}
-
-export function placeKey(title: string): string {
-  return normalizePinTitle(title).replace(/\d+$/, '')
-}
-
-export function findDuplicatePin(
-  input: Pick<NewPin, 'title' | 'lat' | 'lng'>,
-  pins: SharedPin[],
-): DuplicateMatch | null {
-  const sameSpot = pins.find(
-    (pin) => cartesianDistanceMeters(input, pin) <= SAME_SPOT_RADIUS_M,
-  )
-  if (sameSpot) {
-    return { pin: sameSpot, reason: 'location' }
-  }
-
-  const title = placeKey(input.title)
-  if (!title) return null
-
-  const sameTitle = pins.find(
-    (pin) =>
-      placeKey(pin.title) === title &&
-      cartesianDistanceMeters(input, pin) <= SAME_AREA_RADIUS_M,
-  )
-  return sameTitle ? { pin: sameTitle, reason: 'title' } : null
-}
-
-export function duplicatePinError(match: DuplicateMatch): string {
-  return match.reason === 'location'
-    ? 'A pin is already at this location.'
-    : 'This place is already pinned in the same area.'
-}
-
-export function collapsePins(pins: SharedPin[]): SharedPin[] {
-  const kept: SharedPin[] = []
-  const oldestFirst = [...pins].sort(
-    (left, right) =>
-      left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
-  )
-
-  for (const pin of oldestFirst) {
-    const alreadyKept = kept.some(
-      (item) =>
-        placeKey(item.title) === placeKey(pin.title) &&
-        cartesianDistanceMeters(item, pin) <= SAME_AREA_RADIUS_M,
-    )
-    if (!alreadyKept) kept.push(pin)
-  }
-
-  return kept.sort(
-    (left, right) =>
-      right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id),
-  )
-}
-
-export function listNearbyPins(
-  point: Pick<NewPin, 'lat' | 'lng'>,
-  pins: SharedPin[],
-  radiusKm = NEARBY_VERIFY_RADIUS_KM,
-): SharedPin[] {
-  return pins
-    .filter((pin) => cartesianDistanceMeters(point, pin) <= radiusKm * 1000)
-    .sort(
-      (left, right) =>
-        cartesianDistanceMeters(point, left) - cartesianDistanceMeters(point, right),
-    )
-}
+export {
+  DUPLICATE_RADIUS_KM,
+  NEARBY_VERIFY_RADIUS_KM,
+  SAME_AREA_RADIUS_M,
+  SAME_SPOT_RADIUS_M,
+  cartesianDistanceMeters,
+  collapsePins,
+  duplicatePinError,
+  findDuplicatePin,
+  listNearbyPins,
+  normalizePinTitle,
+  placeKey,
+  toCartesianMeters,
+} from '../../../shared/pins/duplicates.ts'
+export type { DuplicateMatch, PinPoint } from '../../../shared/pins/duplicates.ts'

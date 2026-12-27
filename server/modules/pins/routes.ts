@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { AuthError } from '../auth/service.ts'
+import { auth } from '../auth/routes.ts'
 import { parseAreaQuery } from '../../core/geo.ts'
 import {
   BodyTooLargeError,
@@ -7,9 +9,15 @@ import {
   sendJson,
 } from '../../core/http.ts'
 import { allowWrite } from '../../core/rateLimit.ts'
+import { readSessionToken } from '../../core/session.ts'
+import { POINTS_PIN_CREATE } from '../../../shared/gamification/points.ts'
+import { db } from '../../core/db.ts'
 import { duplicatePinError } from './duplicates.ts'
+import { createGamificationRepository } from '../gamification/repository.ts'
 import { pinsService, type PinsService } from './service.ts'
 import { parseNewPin } from './validation.ts'
+
+const gamification = createGamificationRepository(db)
 
 export async function handlePinsRequest(
   req: IncomingMessage,
@@ -40,6 +48,17 @@ export async function handlePinsRequest(
       throw error
     }
 
+    let user
+    try {
+      user = auth.requireUser(readSessionToken(req))
+    } catch (error) {
+      if (error instanceof AuthError) {
+        sendJson(res, error.status, { error: error.message })
+        return
+      }
+      throw error
+    }
+
     const parsed = parseNewPin(raw)
     if (typeof parsed === 'string') {
       sendJson(res, 400, { error: parsed })
@@ -52,13 +71,14 @@ export async function handlePinsRequest(
       return
     }
 
-    const visitor = req.socket.remoteAddress ?? 'unknown'
-    if (!allowWrite(visitor)) {
+    if (!allowWrite(`pin:${user.id}`)) {
       sendJson(res, 429, { error: 'Too many pins saved. Try again in a few minutes.' })
       return
     }
 
-    sendJson(res, 201, service.create(parsed))
+    const created = service.create(parsed, user.id)
+    const points = gamification.awardPoints(user.id, POINTS_PIN_CREATE)
+    sendJson(res, 201, { ...created, pointsEarned: POINTS_PIN_CREATE, points })
     return
   }
 

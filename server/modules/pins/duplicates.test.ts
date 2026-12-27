@@ -10,12 +10,15 @@ import type { SharedPin } from './types.ts'
 
 const nightA: SharedPin = {
   id: 'night-a',
+  category: 'market',
   title: 'Night market 1798382905820',
   details: 'Saved from the browser scenario.',
   lat: 16.065970147679526,
   lng: 120.35266041755678,
   createdAt: '2026-12-27T14:48:25.868Z',
   imageUrl: null,
+  authorUsername: null,
+  commentsClosed: false,
 }
 
 const nightB: SharedPin = {
@@ -61,6 +64,14 @@ describe('findDuplicatePin', () => {
     )
     assert.equal(duplicate?.reason, 'location')
   })
+
+  it('does not treat empty place names as the same title', () => {
+    const duplicate = findDuplicatePin(
+      { title: '🙂', lat: nightA.lat + 0.0004, lng: nightA.lng },
+      [{ ...nightA, title: '123' }],
+    )
+    assert.equal(duplicate, null)
+  })
 })
 
 describe('collapsePins', () => {
@@ -69,6 +80,25 @@ describe('collapsePins', () => {
     assert.deepEqual(
       collapsed.map((pin) => pin.id),
       ['night-a'],
+    )
+  })
+
+  it('keeps nearby pins whose titles have no place name', () => {
+    const digits: SharedPin = {
+      ...nightA,
+      id: 'digits',
+      title: '123',
+    }
+    const emoji: SharedPin = {
+      ...nightA,
+      id: 'emoji',
+      title: '🙂',
+      lat: nightA.lat + 0.0004,
+    }
+    const collapsed = collapsePins([digits, emoji])
+    assert.deepEqual(
+      collapsed.map((pin) => pin.id).sort(),
+      ['digits', 'emoji'],
     )
   })
 })

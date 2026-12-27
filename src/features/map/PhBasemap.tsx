@@ -11,7 +11,6 @@ import {
 import 'leaflet/dist/leaflet.css'
 import { boundsAround, type Coordinates } from '../location'
 import { type NewPin, type SharedPin } from '../pins'
-import { PinCard } from '../pins/PinCard'
 import { PinForm } from '../pins/PinForm'
 import {
   OSM_ATTRIBUTION,
@@ -36,13 +35,15 @@ type PhBasemapProps = {
   userAccuracyMeters: number | null
   selectedPlace: Coordinates | null
   pins: SharedPin[]
+  pendingPin: SharedPin | null
   draftPin: Coordinates | null
   addingPin: boolean
   selectedPinId: string | null
+  referencePinId: string | null
+  referencePin: SharedPin | null
   layoutKey: string
   onMapClick: (coords: Coordinates) => void
   onPinSelect: (id: string) => void
-  onPinClear: () => void
   onStartAdd: () => void
   onCancelAdd: () => void
   onSavePin: (input: NewPin, image: File | null) => Promise<void>
@@ -114,12 +115,22 @@ function KeepMapSized({ layoutKey }: { layoutKey: string }) {
   return null
 }
 
-function FollowFocus({ focus }: { focus: MapFocus | null }) {
+function FollowFocus({
+  focus,
+  focusKey,
+}: {
+  focus: MapFocus | null
+  focusKey: string
+}) {
   const map = useMap()
   const lat = focus?.lat
   const lng = focus?.lng
   const zoom = focus?.zoom
   const hasMoved = useRef(false)
+
+  useEffect(() => {
+    hasMoved.current = false
+  }, [focusKey])
 
   useEffect(() => {
     if (lat == null || lng == null || zoom == null) return
@@ -216,13 +227,15 @@ export default function PhBasemap({
   userAccuracyMeters,
   selectedPlace,
   pins,
+  pendingPin,
   draftPin,
   addingPin,
   selectedPinId,
+  referencePinId,
+  referencePin,
   layoutKey,
   onMapClick,
   onPinSelect,
-  onPinClear,
   onStartAdd,
   onCancelAdd,
   onSavePin,
@@ -239,11 +252,16 @@ export default function PhBasemap({
     [areaLat, areaLng],
   )
   const selectedPin = pins.find((pin) => pin.id === selectedPinId) ?? null
-  const focus: MapFocus | null = selectedPin
-    ? { lat: selectedPin.lat, lng: selectedPin.lng, zoom: PIN_ZOOM }
-    : selectedPlace
-      ? { ...selectedPlace, zoom: PLACE_ZOOM }
+  const browsePin = referencePinId ? pins.find((pin) => pin.id === referencePinId) ?? null : null
+  const focus: MapFocus | null = addingPin
+    ? browsePin
+      ? { lat: browsePin.lat, lng: browsePin.lng, zoom: PIN_ZOOM }
       : null
+    : selectedPin
+      ? { lat: selectedPin.lat, lng: selectedPin.lng, zoom: PIN_ZOOM }
+      : selectedPlace
+        ? { ...selectedPlace, zoom: PLACE_ZOOM }
+        : null
 
   if (!areaCenter) {
     return null
@@ -264,7 +282,7 @@ export default function PhBasemap({
         <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} noWrap />
         <KeepMapSized layoutKey={layoutKey} />
         <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
-        <FollowFocus focus={addingPin ? null : focus} />
+        <FollowFocus focus={focus} focusKey={`${addingPin}:${referencePinId ?? ''}:${selectedPinId ?? ''}`} />
         <MapNavigate userLocation={userLocation} />
         <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
         {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
@@ -291,25 +309,28 @@ export default function PhBasemap({
             key={pin.id}
             pin={pin}
             selected={pin.id === selectedPinId}
-            interactive={!addingPin}
+            referenced={addingPin && pin.id === referencePinId}
+            interactive
             onSelect={onPinSelect}
           />
         ))}
       </MapContainer>
       <MapAddPin addingPin={addingPin} onStartAdd={onStartAdd} />
       {addingPin && !draftPin ? (
-        <p className="map-add-hint">Click the map to place a pin for a place or note.</p>
+        <p className="map-add-hint">
+          {referencePin
+            ? `Showing “${referencePin.title}”. Click the map to place your pin.`
+            : 'Click the map to place a pin. Tap a pin in the list or on the map to see where it is.'}
+        </p>
       ) : null}
       {addingPin && draftPin ? (
         <PinForm
           draftPin={draftPin}
           pins={pins}
+          pendingPin={pendingPin}
           onSave={onSavePin}
           onCancel={onCancelAdd}
         />
-      ) : null}
-      {!addingPin && selectedPin ? (
-        <PinCard pin={selectedPin} origin={userLocation} onClose={onPinClear} />
       ) : null}
     </div>
   )
@@ -336,15 +357,18 @@ function MapAddPin({
 function SharedMapPin({
   pin,
   selected,
+  referenced,
   interactive,
   onSelect,
 }: {
   pin: SharedPin
   selected: boolean
+  referenced: boolean
   interactive: boolean
   onSelect: (id: string) => void
 }) {
-  const icon = useMemo(() => pinIcon(selected ? '#b45309' : '#d97706'), [selected])
+  const color = selected ? '#b45309' : referenced ? '#4a6f9c' : '#d97706'
+  const icon = useMemo(() => pinIcon(color), [color])
 
   return (
     <Marker

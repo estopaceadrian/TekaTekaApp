@@ -1,4 +1,4 @@
-import type { NewPin, SharedPin } from './types'
+import type { CreatedPin, NewPin, SharedPin } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -16,13 +16,13 @@ async function readError(response: Response, fallback: string): Promise<string> 
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(`${API_BASE}${path}`, init)
+    return await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init })
   } catch {
     throw new Error('Could not reach the pins API. Start it with npm run dev.')
   }
 }
 
-function withApiBase(pin: SharedPin): SharedPin {
+function withApiBase<T extends SharedPin>(pin: T): T {
   if (!pin.imageUrl || pin.imageUrl.startsWith('http')) return pin
   return { ...pin, imageUrl: `${API_BASE}${pin.imageUrl}` }
 }
@@ -45,7 +45,7 @@ export async function fetchPins(area: {
   return pins.map(withApiBase)
 }
 
-export async function createPin(input: NewPin): Promise<SharedPin> {
+export async function createPin(input: NewPin): Promise<CreatedPin> {
   const response = await send('/api/pins', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -54,13 +54,20 @@ export async function createPin(input: NewPin): Promise<SharedPin> {
   if (!response.ok) {
     throw new Error(await readError(response, 'Could not save the pin.'))
   }
-  return withApiBase((await response.json()) as SharedPin)
+  return withApiBase((await response.json()) as CreatedPin)
 }
 
-export async function uploadPinImage(pinId: string, image: File): Promise<SharedPin> {
+export async function uploadPinImage(
+  pinId: string,
+  image: File,
+  uploadToken: string,
+): Promise<SharedPin> {
   const response = await send(`/api/pins/${pinId}/image`, {
     method: 'POST',
-    headers: { 'Content-Type': image.type || 'application/octet-stream' },
+    headers: {
+      'Content-Type': image.type || 'application/octet-stream',
+      'X-Pin-Upload-Token': uploadToken,
+    },
     body: image,
   })
   if (!response.ok) {

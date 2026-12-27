@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { cartesianDistanceMeters } from '../../../shared/pins/duplicates'
 import type { Coordinates } from './places'
 
 export type LocationStatus =
@@ -16,6 +17,7 @@ export type GeolocationState = {
 }
 
 const STORAGE_KEY = 'tekateka:last-location'
+const MOVE_THRESHOLD_M = 50
 
 function readCachedLocation(): Coordinates | null {
   try {
@@ -73,8 +75,21 @@ export function useGeolocation(): GeolocationState {
 
   const applyPosition = useCallback((position: GeolocationPosition) => {
     const next = readPosition(position)
-    writeCachedLocation(next.coords)
-    setState({ status: 'ready', ...next })
+    setState((current) => {
+      if (
+        current.coords &&
+        cartesianDistanceMeters(current.coords, next.coords) < MOVE_THRESHOLD_M
+      ) {
+        return {
+          status: 'ready',
+          coords: current.coords,
+          accuracyMeters: next.accuracyMeters ?? current.accuracyMeters,
+        }
+      }
+
+      writeCachedLocation(next.coords)
+      return { status: 'ready', ...next }
+    })
     setWatching(true)
   }, [])
 

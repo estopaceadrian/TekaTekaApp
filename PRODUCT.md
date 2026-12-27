@@ -33,7 +33,9 @@ Used in a desktop or mobile browser. The page asks for geolocation, then names t
 - Place names and coordinates come from a bundled cities/municipalities dataset.
 - Visitors can add a general map pin with a title, details, and an optional image. Clicking a pin opens a card on the map with the title, details, image, distance, and time added. The pin form opens on the map after the pin is placed. Before save, the form lists nearby pins so the visitor can check what is already there. The map is treated as a cartesian plane. Pins with the same place name in the same 200 m area show as one item. A new pin cannot be saved within 25 m of an existing pin, and the same place name cannot be saved again in that area. Pins are saved by a separate API in SQLite, so a static frontend still needs that API to load and store them. The API returns only pins inside the visitor’s current area. Other visitors using the same API can see those pins. The API limits how many new pins one visitor can save in a short window.
 - The location panel stays on the left on desktop and phone. It can collapse to a slim rail and expand to the full location tree.
-- Pins are for places and notes. They are not checkpoint or enforcement reports.
+- Pins can note ordinary places, including titles that mention checkpoint or LTO. Those pins stay on the map, but comments and reactions stay closed until you review them. Any signed-in visitor can still tap **Still accurate** on those pins once per week to vouch the note is current; confirmations show how many drivers agreed this week and earn light points.
+- Adding a pin earns points. Confirming someone else’s pin earns a smaller amount. Points show in the header after log-in. Earned **badges** (first pin, photo proof, trusted reporter/confirmer, week leader) show as emoji chips under your username. The location panel shows a weekly **This week** board (pins and confirms since Tuesday 6 AM Manila) that resets each week.
+- Only the pin creator can add one photo. The server re-encodes the photo and does not keep the original camera metadata.
 
 ## Brand Commitments
 
