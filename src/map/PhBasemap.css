@@ -1,0 +1,17 @@
+.ph-basemap {
+  height: 420px;
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  z-index: 0;
+}
+
+.ph-basemap .leaflet-control-attribution {
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .ph-basemap {
+    height: 320px;
+  }
+}
