@@ -58,11 +58,14 @@ export function isInsideArea(
   return distanceKm(center, point) <= radiusKm
 }
 
-export function nearestPlace(coords: Coordinates): PhPlace {
-  let best = PH_PLACES[0]
+export function nearestPlace(
+  coords: Coordinates,
+  places: PhPlace[] = PH_PLACES,
+): PhPlace {
+  let best = places[0] ?? PH_PLACES[0]
   let bestDistance = Number.POSITIVE_INFINITY
 
-  for (const place of PH_PLACES) {
+  for (const place of places) {
     const distance = distanceKm(coords, place)
     if (distance < bestDistance) {
       best = place
@@ -71,6 +74,23 @@ export function nearestPlace(coords: Coordinates): PhPlace {
   }
 
   return best
+}
+
+export function groupPinsByNearestPlace<T extends Coordinates>(
+  pins: T[],
+  places: PhPlace[],
+): Map<string, T[]> {
+  const grouped = new Map<string, T[]>()
+  for (const place of places) grouped.set(place.id, [])
+
+  for (const pin of pins) {
+    const place = nearestPlace(pin, places)
+    const list = grouped.get(place.id)
+    if (list) list.push(pin)
+    else grouped.set(place.id, [pin])
+  }
+
+  return grouped
 }
 
 export function listPlaces(

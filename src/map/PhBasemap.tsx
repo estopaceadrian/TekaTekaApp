@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { boundsAround, type Coordinates } from '../location/places'
+import { formatAddedAt } from '../pins/format'
 import type { SharedPin } from '../pins/types'
 import {
   OSM_ATTRIBUTION,
@@ -11,10 +20,10 @@ import {
 } from './phBounds'
 import './PhBasemap.css'
 
-const AREA_ZOOM = 15
-const AREA_MIN_ZOOM = 14
-const PLACE_ZOOM = 15
-const PIN_ZOOM = 16
+const AREA_ZOOM = 17
+const AREA_MIN_ZOOM = 15
+const PLACE_ZOOM = 16
+const PIN_ZOOM = 17
 
 type MapFocus = {
   lat: number
@@ -24,11 +33,13 @@ type MapFocus = {
 
 type PhBasemapProps = {
   userLocation: Coordinates | null
+  userAccuracyMeters: number | null
   selectedPlace: Coordinates | null
   pins: SharedPin[]
   draftPin: Coordinates | null
   addingPin: boolean
   selectedPinId: string | null
+  layoutKey: string
   onMapClick: (coords: Coordinates) => void
   onPinSelect: (id: string) => void
 }
@@ -52,19 +63,33 @@ function ScopeMapToArea({
   const map = useMap()
   const lat = center.lat
   const lng = center.lng
+  const opened = useRef(false)
 
   useEffect(() => {
     map.invalidateSize({ animate: false })
     map.setMaxBounds(areaBounds)
     map.setMinZoom(AREA_MIN_ZOOM)
-    map.setView([lat, lng], AREA_ZOOM, { animate: false })
+    if (!opened.current) {
+      map.setView([lat, lng], AREA_ZOOM, { animate: false })
+      opened.current = true
+    }
   }, [areaBounds, lat, lng, map])
 
   return null
 }
 
-function KeepMapSized() {
+function KeepMapSized({ layoutKey }: { layoutKey: string }) {
   const map = useMap()
+
+  useEffect(() => {
+    const sync = () => {
+      map.invalidateSize({ animate: false })
+    }
+
+    sync()
+    const frame = window.requestAnimationFrame(sync)
+    return () => window.cancelAnimationFrame(frame)
+  }, [layoutKey, map])
 
   useEffect(() => {
     const sync = () => {
@@ -118,6 +143,28 @@ function FollowFocus({ focus }: { focus: MapFocus | null }) {
   return null
 }
 
+function MapNavigate({ userLocation }: { userLocation: Coordinates | null }) {
+  const map = useMap()
+
+  if (!userLocation) return null
+
+  return (
+    <div className="map-navigate">
+      <button
+        type="button"
+        onClick={() => {
+          map.flyTo([userLocation.lat, userLocation.lng], AREA_ZOOM, {
+            duration: 0.55,
+            easeLinearity: 0.2,
+          })
+        }}
+      >
+        My location
+      </button>
+    </div>
+  )
+}
+
 function MapClickCapture({
   enabled,
   onMapClick,
@@ -144,21 +191,31 @@ function MapClickCapture({
 function MapPin({
   position,
   color,
+  interactive = true,
 }: {
   position: Coordinates
   color: string
+  interactive?: boolean
 }) {
   const icon = useMemo(() => pinIcon(color), [color])
-  return <Marker position={[position.lat, position.lng]} icon={icon} />
+  return (
+    <Marker
+      position={[position.lat, position.lng]}
+      icon={icon}
+      interactive={interactive}
+    />
+  )
 }
 
 export default function PhBasemap({
   userLocation,
+  userAccuracyMeters,
   selectedPlace,
   pins,
   draftPin,
   addingPin,
   selectedPinId,
+  layoutKey,
   onMapClick,
   onPinSelect,
 }: PhBasemapProps) {
@@ -196,18 +253,36 @@ export default function PhBasemap({
       scrollWheelZoom
     >
       <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} noWrap />
-      <KeepMapSized />
+      <KeepMapSized layoutKey={layoutKey} />
       <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
       <FollowFocus focus={addingPin ? null : focus} />
+      <MapNavigate userLocation={userLocation} />
       <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
-      {userLocation ? <MapPin position={userLocation} color="#1a73e8" /> : null}
-      {selectedPlace ? <MapPin position={selectedPlace} color="#5b4dff" /> : null}
+      {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
+        <Circle
+          center={[userLocation.lat, userLocation.lng]}
+          radius={userAccuracyMeters}
+          pathOptions={{
+            color: '#1a73e8',
+            weight: 1,
+            fillColor: '#1a73e8',
+            fillOpacity: 0.12,
+          }}
+        />
+      ) : null}
+      {userLocation ? (
+        <MapPin position={userLocation} color="#1a73e8" interactive={!addingPin} />
+      ) : null}
+      {selectedPlace ? (
+        <MapPin position={selectedPlace} color="#5b4dff" interactive={!addingPin} />
+      ) : null}
       {draftPin ? <MapPin position={draftPin} color="#d97706" /> : null}
       {pins.map((pin) => (
         <SharedMapPin
           key={pin.id}
           pin={pin}
           selected={pin.id === selectedPinId}
+          interactive={!addingPin}
           onSelect={onPinSelect}
         />
       ))}
@@ -218,25 +293,47 @@ export default function PhBasemap({
 function SharedMapPin({
   pin,
   selected,
+  interactive,
   onSelect,
 }: {
   pin: SharedPin
   selected: boolean
+  interactive: boolean
   onSelect: (id: string) => void
 }) {
   const icon = useMemo(() => pinIcon(selected ? '#b45309' : '#d97706'), [selected])
+  const markerRef = useRef<L.Marker | null>(null)
+
+  useEffect(() => {
+    if (!interactive) {
+      markerRef.current?.closePopup()
+      return
+    }
+    if (!selected) return
+
+    const timer = window.setTimeout(() => {
+      markerRef.current?.openPopup()
+    }, 600)
+    return () => window.clearTimeout(timer)
+  }, [interactive, selected])
 
   return (
     <Marker
+      ref={markerRef}
       position={[pin.lat, pin.lng]}
       icon={icon}
+      interactive={interactive}
       eventHandlers={{
         click: () => onSelect(pin.id),
       }}
     >
-      <Popup>
+      <Popup autoPanPadding={[24, 24]}>
         <strong>{pin.title}</strong>
         <p>{pin.details}</p>
+        <p>{formatAddedAt(pin.createdAt)}</p>
+        {pin.imageUrl ? (
+          <img className="pin-popup-image" src={pin.imageUrl} alt="" />
+        ) : null}
       </Popup>
     </Marker>
   )

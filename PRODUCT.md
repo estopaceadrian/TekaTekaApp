@@ -25,13 +25,14 @@ Used in a desktop or mobile browser. The page asks for geolocation, then names t
 ## Capabilities and Constraints
 
 - Home page is the map layout only. The earlier know-your-rights card is not shown on home.
-- Side panel shows the visitor’s current city or area and a searchable list of nearby Philippine cities and municipalities.
+- The left panel shows the visitor’s current city or area. It can expand from the province to nearby cities, then to the pins in each city.
 - The page asks for location first. The map stays closed until the current area is known.
-- After location is known, the map opens close on the visitor and stays scoped to the current area, about 20 km around them. The opening view is street-level, not the full area zoomed out.
+- After location is known, the map opens close on the visitor and stays scoped to the current area, about 20 km around them. The opening view is street-level. **My location** returns the map to the visitor.
 - If location permission is denied or unavailable, the page keeps asking and does not open a country-wide map.
 - Stack is Vite, React, TypeScript, Leaflet, and react-leaflet.
 - Place names and coordinates come from a bundled cities/municipalities dataset.
-- Visitors can add a general map pin with a title and details. Other visitors using the same app server can see those pins.
+- Visitors can add a general map pin with a title, details, and an optional image. Pins are saved by a separate API in SQLite, so a static frontend still needs that API to load and store them. The API returns only pins inside the visitor’s current area. Other visitors using the same API can see those pins. The API limits how many new pins one visitor can save in a short window.
+- The location panel stays on the left on desktop and phone. It can collapse to a slim rail and expand to the full location tree.
 - Pins are for places and notes. They are not checkpoint or enforcement reports.
 
 ## Brand Commitments
@@ -47,10 +48,10 @@ Product name: TekaTeka. The requested visual reference is a Maps.me-style split 
 ## Product Principles
 
 - Location comes first: the panel answers where the visitor is.
-- Nearby places stay searchable even when geolocation is off.
+- Nearby places are searchable after the current area is known.
 - The map remains a Philippines map, with pan limits around the archipelago.
 - Copy stays factual and short.
 
 ## Accessibility & Inclusion
 
-The location panel, search, nearby list, and map controls must be usable by keyboard. Location permission is optional; denial must not block the map.
+The location panel, search, nearby list, and map controls must be usable by keyboard. If location is denied, the page keeps asking and does not open the map.

@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 *.local
+data/pins.json
+data/pins.db
+data/pins.db-*
+data/pin-images/
 
 # Editor directories and files
 .vscode/*

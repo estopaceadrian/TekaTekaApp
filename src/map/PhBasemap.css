@@ -36,6 +36,33 @@
   cursor: crosshair;
 }
 
+.map-navigate {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+}
+
+.map-navigate button {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #1f2430;
+  font: 700 13px/1 'Source Sans 3', 'Segoe UI', sans-serif;
+  box-shadow: 0 1px 4px rgba(23, 27, 34, 0.18);
+  cursor: pointer;
+}
+
+.pin-popup-image {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  margin-top: 8px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
 .ph-basemap .leaflet-popup-content {
   margin: 10px 12px;
   color: #171b22;

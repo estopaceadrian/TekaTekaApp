@@ -11,6 +11,7 @@ export type LocationStatus =
 export type GeolocationState = {
   status: LocationStatus
   coords: Coordinates | null
+  accuracyMeters: number | null
   requestLocation: () => void
 }
 
@@ -41,96 +42,88 @@ function writeCachedLocation(coords: Coordinates) {
 function initialState(): Omit<GeolocationState, 'requestLocation'> {
   const cached = typeof sessionStorage === 'undefined' ? null : readCachedLocation()
   if (cached) {
-    return { status: 'ready', coords: cached }
+    return { status: 'ready', coords: cached, accuracyMeters: null }
   }
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return { status: 'unavailable', coords: null }
+    return { status: 'unavailable', coords: null, accuracyMeters: null }
   }
-  return { status: 'idle', coords: null }
+  return { status: 'idle', coords: null, accuracyMeters: null }
+}
+
+function readPosition(position: GeolocationPosition): {
+  coords: Coordinates
+  accuracyMeters: number | null
+} {
+  return {
+    coords: {
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+    },
+    accuracyMeters: Number.isFinite(position.coords.accuracy)
+      ? position.coords.accuracy
+      : null,
+  }
 }
 
 export function useGeolocation(): GeolocationState {
   const [state, setState] = useState(initialState)
+  const [watching, setWatching] = useState(
+    () => typeof sessionStorage !== 'undefined' && readCachedLocation() != null,
+  )
 
-  const readLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setState({ status: 'unavailable', coords: null })
-      return
-    }
+  const applyPosition = useCallback((position: GeolocationPosition) => {
+    const next = readPosition(position)
+    writeCachedLocation(next.coords)
+    setState({ status: 'ready', ...next })
+    setWatching(true)
+  }, [])
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const coords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
+  const applyError = useCallback((error: GeolocationPositionError) => {
+    setState((current) => {
+      if (current.coords) {
+        return {
+          status: 'ready',
+          coords: current.coords,
+          accuracyMeters: current.accuracyMeters,
         }
-        writeCachedLocation(coords)
-        setState({ status: 'ready', coords })
-      },
-      (error) => {
-        setState((current) => {
-          if (current.coords) {
-            return { status: 'ready', coords: current.coords }
-          }
-          return {
-            status:
-              error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable',
-            coords: null,
-          }
-        })
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 60_000,
-      },
-    )
+      }
+      return {
+        status: error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable',
+        coords: null,
+        accuracyMeters: null,
+      }
+    })
   }, [])
 
   const requestLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setState({ status: 'unavailable', coords: null, accuracyMeters: null })
+      return
+    }
+
     setState((current) => ({
       status: current.coords ? current.status : 'locating',
       coords: current.coords,
+      accuracyMeters: current.accuracyMeters,
     }))
-    readLocation()
-  }, [readLocation])
+    setWatching(true)
+    navigator.geolocation.getCurrentPosition(applyPosition, applyError, {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 0,
+    })
+  }, [applyError, applyPosition])
 
   useEffect(() => {
     if (!navigator.geolocation) return
 
-    const refreshIfAllowed = () => {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const coords = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          }
-          writeCachedLocation(coords)
-          setState({ status: 'ready', coords })
-        },
-        (error) => {
-          setState((current) => {
-            if (current.coords) {
-              return { status: 'ready', coords: current.coords }
-            }
-            return {
-              status:
-                error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable',
-              coords: null,
-            }
-          })
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 12000,
-          maximumAge: 60_000,
-        },
-      )
-    }
-
-    if (readCachedLocation()) {
-      refreshIfAllowed()
-      return
+    if (watching) {
+      const watchId = navigator.geolocation.watchPosition(applyPosition, applyError, {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 0,
+      })
+      return () => navigator.geolocation.clearWatch(watchId)
     }
 
     if (!navigator.permissions?.query) return
@@ -139,13 +132,13 @@ export function useGeolocation(): GeolocationState {
       .query({ name: 'geolocation' })
       .then((result) => {
         if (result.state === 'granted') {
-          refreshIfAllowed()
+          setWatching(true)
         }
       })
       .catch(() => {
         // Permission status is optional. The ask screen still works.
       })
-  }, [])
+  }, [applyError, applyPosition, watching])
 
   return { ...state, requestLocation }
 }

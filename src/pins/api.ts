@@ -1,30 +1,59 @@
 import type { NewPin, SharedPin } from './types'
 
-async function readError(response: Response): Promise<string> {
+const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+
+async function readError(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { error?: string }
-    return body.error ?? 'Could not save the pin.'
+    return body.error ?? fallback
   } catch {
-    return 'Could not save the pin.'
+    return fallback
   }
 }
 
-export async function fetchPins(): Promise<SharedPin[]> {
-  const response = await fetch('/api/pins')
+function withApiBase(pin: SharedPin): SharedPin {
+  if (!pin.imageUrl || pin.imageUrl.startsWith('http')) return pin
+  return { ...pin, imageUrl: `${API_BASE}${pin.imageUrl}` }
+}
+
+export async function fetchPins(area: {
+  lat: number
+  lng: number
+  radiusKm: number
+}): Promise<SharedPin[]> {
+  const params = new URLSearchParams({
+    lat: String(area.lat),
+    lng: String(area.lng),
+    radiusKm: String(area.radiusKm),
+  })
+  const response = await fetch(`${API_BASE}/api/pins?${params}`)
   if (!response.ok) {
     throw new Error('Could not load pins.')
   }
-  return (await response.json()) as SharedPin[]
+  const pins = (await response.json()) as SharedPin[]
+  return pins.map(withApiBase)
 }
 
 export async function createPin(input: NewPin): Promise<SharedPin> {
-  const response = await fetch('/api/pins', {
+  const response = await fetch(`${API_BASE}/api/pins`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
   if (!response.ok) {
-    throw new Error(await readError(response))
+    throw new Error(await readError(response, 'Could not save the pin.'))
   }
-  return (await response.json()) as SharedPin
+  return withApiBase((await response.json()) as SharedPin)
+}
+
+export async function uploadPinImage(pinId: string, image: File): Promise<SharedPin> {
+  const response = await fetch(`${API_BASE}/api/pins/${pinId}/image`, {
+    method: 'POST',
+    headers: { 'Content-Type': image.type || 'application/octet-stream' },
+    body: image,
+  })
+  if (!response.ok) {
+    throw new Error(await readError(response, 'Could not save the pin image.'))
+  }
+  return withApiBase((await response.json()) as SharedPin)
 }

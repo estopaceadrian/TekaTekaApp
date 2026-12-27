@@ -5,6 +5,7 @@ export type SharedPin = {
   lat: number
   lng: number
   createdAt: string
+  imageUrl: string | null
 }
 
 export type NewPin = {

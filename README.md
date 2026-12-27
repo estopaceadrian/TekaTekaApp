@@ -9,18 +9,24 @@ npm install
 npm run dev
 ```
 
-Then open the URL Vite prints (default `http://localhost:5173`).
+Then open the URL Vite prints (default `http://localhost:5173`). `npm run dev` also starts the pins API on `http://127.0.0.1:8787`.
 
-The page asks for browser location first. After you allow it, the panel names the nearest city or municipality and the map opens close on your location, still scoped to your current area. If location is denied, the map does not open.
+The page asks for browser location first. After you allow it, the left panel names the nearest city or municipality and the map opens close on your location, still scoped to your current area. Expand the panel from province to nearby cities, then to the pins in each city. Use **My location** to return to that spot. If location is denied, the map does not open.
 
-Use **Add pin** to click the map, then save a title and details. Pins are stored by the local app server in `data/pins.json`, so other browsers using the same server can see them. Pins are for places and notes.
+Use **Add pin** to click the map, then save a title, details, and an optional JPEG, PNG, or WebP image. Pins are stored by the pins API in `data/pins.db`. The app loads `GET /api/pins?lat=&lng=&radiusKm=20`, so the API returns only pins inside the current area. Other browsers using the same API can see those pins. The API allows 8 new pins from the same visitor every 10 minutes. Pins are for places and notes.
+
+The location panel stays on the left. Collapse it to a slim rail when you want more map, then expand it again to browse places and pins.
+
+A static `dist/` build cannot save pins by itself. Run `npm start` after `npm run build` to serve the app and the API together, or set `VITE_API_BASE` to a hosted pins API before building.
 
 ## Scripts
 
-- `npm run dev` — start the Vite dev server
+- `npm run dev` — start the pins API and the Vite dev server
 - `npm run build` — typecheck and production build
-- `npm run preview` — preview the production build
+- `npm run preview` — preview the production build; start the pins API first
+- `npm start` — serve `dist/` and the pins API together
 - `npm run lint` — run Oxlint
+- `npm test` — run the pins area-filter tests
 
 ## Place data
 
