@@ -1,15 +1,33 @@
-:root {
-  --text: #3f3a45;
-  --text-h: #16131a;
-  --muted: #6b6570;
-  --bg: #f4f1ea;
-  --card: #fffdf8;
-  --border: #e4ddd0;
-  --accent: #9a3412;
-  --note-bg: #f7efe4;
-  --shadow: rgba(40, 28, 16, 0.08) 0 12px 32px;
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./fonts/source-sans-3-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./fonts/source-sans-3-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./fonts/source-sans-3-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --text: #3d4654;
+  --text-h: #171b22;
+  --muted: #5c6573;
+  --bg: #f4f6f8;
+  --sans: 'Source Sans 3', 'Segoe UI', sans-serif;
 
   font: 16px/1.45 var(--sans);
   color: var(--text);
@@ -20,28 +38,26 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #d6d1c8;
-    --text-h: #f6f1e8;
-    --muted: #a39c92;
-    --bg: #161410;
-    --card: #1e1b16;
-    --border: #3a342b;
-    --accent: #fdba74;
-    --note-bg: #2a241c;
-    --shadow: rgba(0, 0, 0, 0.35) 0 12px 32px;
-  }
-}
-
 * {
   box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100svh;
 }
 
 body {
   margin: 0;
 }
 
-#root {
-  min-height: 100svh;
+button,
+input {
+  caret-color: #1f6feb;
+}
+
+.side-panel {
+  scrollbar-width: thin;
+  scrollbar-color: #c5cad3 transparent;
 }

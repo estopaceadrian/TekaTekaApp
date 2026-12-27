@@ -1,8 +1,6 @@
 .ph-basemap {
-  height: 420px;
+  height: 100%;
   width: 100%;
-  border-radius: 16px;
-  border: 1px solid var(--border);
   z-index: 0;
 }
 
@@ -10,8 +8,41 @@
   font-size: 11px;
 }
 
-@media (max-width: 640px) {
-  .ph-basemap {
-    height: 320px;
-  }
+.ph-basemap .leaflet-control-zoom a {
+  color: #1f2430;
+}
+
+.ph-basemap .leaflet-top.leaflet-left {
+  margin-top: 10px;
+  margin-left: 10px;
+}
+
+.map-pin {
+  background: none;
+  border: 0;
+}
+
+.map-pin-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 1px 4px rgba(23, 27, 34, 0.28);
+}
+
+.ph-basemap.is-adding-pin {
+  cursor: crosshair;
+}
+
+.ph-basemap .leaflet-popup-content {
+  margin: 10px 12px;
+  color: #171b22;
+  font: 14px/1.4 'Source Sans 3', 'Segoe UI', sans-serif;
+}
+
+.ph-basemap .leaflet-popup-content p {
+  margin: 4px 0 0;
+  color: #3d4654;
 }

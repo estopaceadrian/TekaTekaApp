@@ -14,6 +14,6 @@ export const PH_FIT_BOUNDS: LatLngBoundsExpression = [
 
 /** Pan clamp, slightly larger than the fit bounds. */
 export const PH_MAX_BOUNDS: LatLngBoundsExpression = [
-  [3.8, 116.3],
+  [3.8, 114.0],
   [21.7, 127.2],
 ]
