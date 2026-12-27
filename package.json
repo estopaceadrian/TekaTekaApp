@@ -9,7 +9,7 @@
     "dev:web": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test server/*.test.ts",
+    "test": "node --test server/core/*.test.ts server/modules/pins/*.test.ts",
     "preview": "vite preview",
     "start": "SERVE_STATIC=1 node server/index.ts"
   },

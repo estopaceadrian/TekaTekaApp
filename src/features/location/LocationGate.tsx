@@ -1,5 +1,5 @@
-import type { LocationStatus } from '../location/useGeolocation'
-import { AppHeader } from './AppHeader'
+import { AppHeader } from '../../components/AppHeader'
+import type { LocationStatus } from './useGeolocation'
 
 type LocationGateProps = {
   status: LocationStatus

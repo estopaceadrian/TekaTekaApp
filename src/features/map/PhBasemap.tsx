@@ -4,15 +4,15 @@ import {
   Circle,
   MapContainer,
   Marker,
-  Popup,
   TileLayer,
   useMap,
   useMapEvents,
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { boundsAround, type Coordinates } from '../location/places'
-import { formatAddedAt } from '../pins/format'
-import type { SharedPin } from '../pins/types'
+import { boundsAround, type Coordinates } from '../location'
+import { type NewPin, type SharedPin } from '../pins'
+import { PinCard } from '../pins/PinCard'
+import { PinForm } from '../pins/PinForm'
 import {
   OSM_ATTRIBUTION,
   OSM_TILE_URL,
@@ -42,6 +42,10 @@ type PhBasemapProps = {
   layoutKey: string
   onMapClick: (coords: Coordinates) => void
   onPinSelect: (id: string) => void
+  onPinClear: () => void
+  onStartAdd: () => void
+  onCancelAdd: () => void
+  onSavePin: (input: NewPin, image: File | null) => Promise<void>
 }
 
 function pinIcon(color: string) {
@@ -218,6 +222,10 @@ export default function PhBasemap({
   layoutKey,
   onMapClick,
   onPinSelect,
+  onPinClear,
+  onStartAdd,
+  onCancelAdd,
+  onSavePin,
 }: PhBasemapProps) {
   const [startLocation] = useState(userLocation)
   const areaCenter = userLocation ?? startLocation
@@ -242,51 +250,86 @@ export default function PhBasemap({
   }
 
   return (
-    <MapContainer
-      className="ph-basemap"
-      center={[areaCenter.lat, areaCenter.lng]}
-      zoom={AREA_ZOOM}
-      minZoom={AREA_MIN_ZOOM}
-      maxBounds={areaBounds}
-      maxBoundsViscosity={1}
-      maxZoom={18}
-      scrollWheelZoom
-    >
-      <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} noWrap />
-      <KeepMapSized layoutKey={layoutKey} />
-      <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
-      <FollowFocus focus={addingPin ? null : focus} />
-      <MapNavigate userLocation={userLocation} />
-      <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
-      {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
-        <Circle
-          center={[userLocation.lat, userLocation.lng]}
-          radius={userAccuracyMeters}
-          pathOptions={{
-            color: '#1a73e8',
-            weight: 1,
-            fillColor: '#1a73e8',
-            fillOpacity: 0.12,
-          }}
+    <div className="map-stage">
+      <MapContainer
+        className="ph-basemap"
+        center={[areaCenter.lat, areaCenter.lng]}
+        zoom={AREA_ZOOM}
+        minZoom={AREA_MIN_ZOOM}
+        maxBounds={areaBounds}
+        maxBoundsViscosity={1}
+        maxZoom={18}
+        scrollWheelZoom
+      >
+        <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} noWrap />
+        <KeepMapSized layoutKey={layoutKey} />
+        <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
+        <FollowFocus focus={addingPin ? null : focus} />
+        <MapNavigate userLocation={userLocation} />
+        <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
+        {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
+          <Circle
+            center={[userLocation.lat, userLocation.lng]}
+            radius={userAccuracyMeters}
+            pathOptions={{
+              color: '#1a73e8',
+              weight: 1,
+              fillColor: '#1a73e8',
+              fillOpacity: 0.12,
+            }}
+          />
+        ) : null}
+        {userLocation ? (
+          <MapPin position={userLocation} color="#1a73e8" interactive={!addingPin} />
+        ) : null}
+        {selectedPlace ? (
+          <MapPin position={selectedPlace} color="#5b4dff" interactive={!addingPin} />
+        ) : null}
+        {draftPin ? <MapPin position={draftPin} color="#d97706" /> : null}
+        {pins.map((pin) => (
+          <SharedMapPin
+            key={pin.id}
+            pin={pin}
+            selected={pin.id === selectedPinId}
+            interactive={!addingPin}
+            onSelect={onPinSelect}
+          />
+        ))}
+      </MapContainer>
+      <MapAddPin addingPin={addingPin} onStartAdd={onStartAdd} />
+      {addingPin && !draftPin ? (
+        <p className="map-add-hint">Click the map to place a pin for a place or note.</p>
+      ) : null}
+      {addingPin && draftPin ? (
+        <PinForm
+          draftPin={draftPin}
+          pins={pins}
+          onSave={onSavePin}
+          onCancel={onCancelAdd}
         />
       ) : null}
-      {userLocation ? (
-        <MapPin position={userLocation} color="#1a73e8" interactive={!addingPin} />
+      {!addingPin && selectedPin ? (
+        <PinCard pin={selectedPin} origin={userLocation} onClose={onPinClear} />
       ) : null}
-      {selectedPlace ? (
-        <MapPin position={selectedPlace} color="#5b4dff" interactive={!addingPin} />
-      ) : null}
-      {draftPin ? <MapPin position={draftPin} color="#d97706" /> : null}
-      {pins.map((pin) => (
-        <SharedMapPin
-          key={pin.id}
-          pin={pin}
-          selected={pin.id === selectedPinId}
-          interactive={!addingPin}
-          onSelect={onPinSelect}
-        />
-      ))}
-    </MapContainer>
+    </div>
+  )
+}
+
+function MapAddPin({
+  addingPin,
+  onStartAdd,
+}: {
+  addingPin: boolean
+  onStartAdd: () => void
+}) {
+  if (addingPin) return null
+
+  return (
+    <div className="map-add-pin">
+      <button type="button" onClick={onStartAdd}>
+        Add pin
+      </button>
+    </div>
   )
 }
 
@@ -302,39 +345,15 @@ function SharedMapPin({
   onSelect: (id: string) => void
 }) {
   const icon = useMemo(() => pinIcon(selected ? '#b45309' : '#d97706'), [selected])
-  const markerRef = useRef<L.Marker | null>(null)
-
-  useEffect(() => {
-    if (!interactive) {
-      markerRef.current?.closePopup()
-      return
-    }
-    if (!selected) return
-
-    const timer = window.setTimeout(() => {
-      markerRef.current?.openPopup()
-    }, 600)
-    return () => window.clearTimeout(timer)
-  }, [interactive, selected])
 
   return (
     <Marker
-      ref={markerRef}
       position={[pin.lat, pin.lng]}
       icon={icon}
       interactive={interactive}
       eventHandlers={{
         click: () => onSelect(pin.id),
       }}
-    >
-      <Popup autoPanPadding={[24, 24]}>
-        <strong>{pin.title}</strong>
-        <p>{pin.details}</p>
-        <p>{formatAddedAt(pin.createdAt)}</p>
-        {pin.imageUrl ? (
-          <img className="pin-popup-image" src={pin.imageUrl} alt="" />
-        ) : null}
-      </Popup>
-    </Marker>
+    />
   )
 }

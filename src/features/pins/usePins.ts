@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CURRENT_AREA_RADIUS_KM, type Coordinates } from '../location/places'
+import { CURRENT_AREA_RADIUS_KM, type Coordinates } from '../location'
 import { createPin, fetchPins, uploadPinImage } from './api'
+import { collapsePins } from './duplicates'
 import type { NewPin, SharedPin } from './types'
 
 const POLL_MS = 15000
@@ -26,7 +27,7 @@ export function usePins(origin: Coordinates | null) {
           radiusKm: CURRENT_AREA_RADIUS_KM,
         })
         if (!cancelled) {
-          setPins(next)
+          setPins(collapsePins(next))
           setError(null)
         }
       } catch {
@@ -50,7 +51,7 @@ export function usePins(origin: Coordinates | null) {
   const addPin = useCallback(async (input: NewPin, image?: File | null) => {
     const created = await createPin(input)
     const pin = image ? await uploadPinImage(created.id, image) : created
-    setPins((current) => [pin, ...current.filter((item) => item.id !== pin.id)])
+    setPins((current) => collapsePins([pin, ...current.filter((item) => item.id !== pin.id)]))
     return pin
   }, [])
 

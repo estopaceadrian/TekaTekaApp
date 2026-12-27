@@ -1,19 +1,36 @@
-import { useState } from 'react'
-import type { Coordinates } from '../location/places'
-import type { NewPin } from '../pins/types'
+import { useMemo, useState } from 'react'
+import { formatDistance, type Coordinates } from '../location'
+import {
+  duplicatePinError,
+  findDuplicatePin,
+  listNearbyPins,
+  placeKey,
+  SAME_SPOT_RADIUS_M,
+} from './duplicates'
+import type { NewPin, SharedPin } from './types'
 
 type PinFormProps = {
   draftPin: Coordinates | null
+  pins: SharedPin[]
   onSave: (input: NewPin, image: File | null) => Promise<void>
+  onCancel: () => void
 }
 
-export function PinForm({ draftPin, onSave }: PinFormProps) {
+export function PinForm({ draftPin, pins, onSave, onCancel }: PinFormProps) {
   const [title, setTitle] = useState('')
   const [details, setDetails] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  const nearbyPins = useMemo(
+    () => (draftPin ? listNearbyPins(draftPin, pins) : []),
+    [draftPin, pins],
+  )
+  const duplicatePin = draftPin
+    ? findDuplicatePin({ title, lat: draftPin.lat, lng: draftPin.lng }, pins)
+    : null
 
   function chooseImage(file: File | null) {
     if (imagePreview) URL.revokeObjectURL(imagePreview)
@@ -40,6 +57,10 @@ export function PinForm({ draftPin, onSave }: PinFormProps) {
       setFormError('Click the map to place the pin.')
       return
     }
+    if (duplicatePin) {
+      setFormError(duplicatePinError(duplicatePin))
+      return
+    }
 
     setSaving(true)
     setFormError(null)
@@ -61,17 +82,46 @@ export function PinForm({ draftPin, onSave }: PinFormProps) {
 
   return (
     <form
-      className="pin-form"
+      className="pin-form map-pin-form"
       onSubmit={(event) => {
         event.preventDefault()
         void savePin()
       }}
     >
-      <p className="pin-hint">
-        {draftPin
-          ? 'Pin placed. Add a title and details, then save.'
-          : 'Click the map to place a pin for a place or note.'}
-      </p>
+      <div className="map-pin-form-head">
+        <h2>New pin</h2>
+        <button type="button" className="text-button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      <p className="pin-hint">Check nearby pins, then add a title and details.</p>
+      <section className="pin-verify" aria-label="Nearby pins">
+        <h3>Nearby pins</h3>
+        {nearbyPins.length === 0 ? (
+          <p className="pin-hint">No pins within 500 m.</p>
+        ) : (
+          <ul>
+            {nearbyPins.map((pin) => {
+              const sameTitle =
+                Boolean(title.trim()) &&
+                placeKey(pin.title) === placeKey(title)
+              const sameSpot = pin.distanceKm * 1000 <= SAME_SPOT_RADIUS_M
+              return (
+                <li
+                  key={pin.id}
+                  className={
+                    sameTitle || sameSpot ? 'pin-verify-item is-match' : 'pin-verify-item'
+                  }
+                >
+                  <span className="place-name">{pin.title}</span>
+                  <span className="place-meta">{pin.details}</span>
+                  <span className="place-meta">{formatDistance(pin.distanceKm)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
       <label>
         Title
         <input
@@ -102,8 +152,15 @@ export function PinForm({ draftPin, onSave }: PinFormProps) {
       {imagePreview ? (
         <img className="pin-image-preview" src={imagePreview} alt="" />
       ) : null}
-      {formError ? <p className="form-error">{formError}</p> : null}
-      <button type="submit" className="primary-button" disabled={saving}>
+      {duplicatePin ? (
+        <p className="form-error">{duplicatePinError(duplicatePin)}</p>
+      ) : null}
+      {formError && !duplicatePin ? <p className="form-error">{formError}</p> : null}
+      <button
+        type="submit"
+        className="primary-button"
+        disabled={saving || Boolean(duplicatePin)}
+      >
         {saving ? 'Saving…' : 'Save pin'}
       </button>
     </form>

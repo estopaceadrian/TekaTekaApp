@@ -1,5 +1,5 @@
 import type { LatLngBoundsExpression } from 'leaflet'
-import { PH_PLACES, type PhPlace } from '../data/phPlaces'
+import { PH_PLACES, type PhPlace } from '../../data/phPlaces'
 
 export type Coordinates = {
   lat: number

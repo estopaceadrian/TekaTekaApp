@@ -13,7 +13,7 @@ Then open the URL Vite prints (default `http://localhost:5173`). `npm run dev` a
 
 The page asks for browser location first. After you allow it, the left panel names the nearest city or municipality and the map opens close on your location, still scoped to your current area. Expand the panel from province to nearby cities, then to the pins in each city. Use **My location** to return to that spot. If location is denied, the map does not open.
 
-Use **Add pin** to click the map, then save a title, details, and an optional JPEG, PNG, or WebP image. Pins are stored by the pins API in `data/pins.db`. The app loads `GET /api/pins?lat=&lng=&radiusKm=20`, so the API returns only pins inside the current area. Other browsers using the same API can see those pins. The API allows 8 new pins from the same visitor every 10 minutes. Pins are for places and notes.
+Use **Add pin** on the map, click to place it, check the nearby pins list, then save a title, details, and an optional JPEG, PNG, or WebP image in the form on the map. Click a pin to open its card on the map with the title, details, image, distance, and time added. The map is treated as a cartesian plane. Pins with the same place name in the same 200 m area show as one item. A new pin cannot be saved within 25 m of an existing pin, and the same place name cannot be saved again in that area. Pins are stored by the pins API in `data/pins.db`. The app loads `GET /api/pins?lat=&lng=&radiusKm=20`, so the API returns only pins inside the current area. Other browsers using the same API can see those pins. The API allows 8 new pins from the same visitor every 10 minutes. Pins are for places and notes.
 
 The location panel stays on the left. Collapse it to a slim rail when you want more map, then expand it again to browse places and pins.
 
@@ -26,7 +26,7 @@ A static `dist/` build cannot save pins by itself. Run `npm start` after `npm ru
 - `npm run preview` — preview the production build; start the pins API first
 - `npm start` — serve `dist/` and the pins API together
 - `npm run lint` — run Oxlint
-- `npm test` — run the pins area-filter tests
+- `npm test` — run pin validation, repository, and area-filter tests
 
 ## Place data
 

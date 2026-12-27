@@ -3,11 +3,22 @@ import type { NewPin, SharedPin } from './types'
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
 async function readError(response: Response, fallback: string): Promise<string> {
+  if (response.status === 502 || response.status === 504) {
+    return 'The pins API is not running. Start it with npm run dev.'
+  }
   try {
     const body = (await response.json()) as { error?: string }
     return body.error ?? fallback
   } catch {
     return fallback
+  }
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, init)
+  } catch {
+    throw new Error('Could not reach the pins API. Start it with npm run dev.')
   }
 }
 
@@ -26,7 +37,7 @@ export async function fetchPins(area: {
     lng: String(area.lng),
     radiusKm: String(area.radiusKm),
   })
-  const response = await fetch(`${API_BASE}/api/pins?${params}`)
+  const response = await send(`/api/pins?${params}`)
   if (!response.ok) {
     throw new Error('Could not load pins.')
   }
@@ -35,7 +46,7 @@ export async function fetchPins(area: {
 }
 
 export async function createPin(input: NewPin): Promise<SharedPin> {
-  const response = await fetch(`${API_BASE}/api/pins`, {
+  const response = await send('/api/pins', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -47,7 +58,7 @@ export async function createPin(input: NewPin): Promise<SharedPin> {
 }
 
 export async function uploadPinImage(pinId: string, image: File): Promise<SharedPin> {
-  const response = await fetch(`${API_BASE}/api/pins/${pinId}/image`, {
+  const response = await send(`/api/pins/${pinId}/image`, {
     method: 'POST',
     headers: { 'Content-Type': image.type || 'application/octet-stream' },
     body: image,

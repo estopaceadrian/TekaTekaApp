@@ -1,14 +1,17 @@
 import { lazy, Suspense, useState } from 'react'
 import { AppHeader } from './components/AppHeader'
-import { LocationGate } from './components/LocationGate'
-import { LocationPanel } from './components/LocationPanel'
 import type { PhPlace } from './data/phPlaces'
-import { nearestPlace, type Coordinates } from './location/places'
-import { useGeolocation } from './location/useGeolocation'
-import { usePins } from './pins/usePins'
+import {
+  LocationGate,
+  LocationPanel,
+  nearestPlace,
+  useGeolocation,
+  type Coordinates,
+} from './features/location'
+import { usePins, type NewPin } from './features/pins'
 import './App.css'
 
-const PhBasemap = lazy(() => import('./map/PhBasemap'))
+const PhBasemap = lazy(() => import('./features/map'))
 
 function App() {
   const location = useGeolocation()
@@ -32,13 +35,21 @@ function App() {
 
   const nearest = nearestPlace(location.coords)
 
+  async function savePin(input: NewPin, image: File | null) {
+    const pin = await addPin(input, image)
+    setAddingPin(false)
+    setDraftPin(null)
+    setSelectedPinId(pin.id)
+    setSelectedPlace(null)
+  }
+
   return (
     <div className="app-shell">
       <AppHeader />
 
       <div className="workspace">
         <aside
-          className={panelExpanded || addingPin ? 'side-panel is-expanded' : 'side-panel'}
+          className={panelExpanded ? 'side-panel is-expanded' : 'side-panel'}
           aria-label="Your location"
         >
           <LocationPanel
@@ -47,32 +58,19 @@ function App() {
             pins={pins}
             pinsError={pinsError}
             adding={addingPin}
-            draftPin={draftPin}
             selectedPlaceId={selectedPlace?.id ?? null}
             selectedPinId={selectedPinId}
-            expanded={panelExpanded || addingPin}
+            expanded={panelExpanded}
             onToggleExpanded={() => {
-              if (addingPin) {
-                setAddingPin(false)
-                setDraftPin(null)
-              }
               setPanelExpanded((open) => !open)
             }}
             onStartAdd={() => {
               setAddingPin(true)
               setSelectedPinId(null)
-              setPanelExpanded(true)
             }}
             onCancelAdd={() => {
               setAddingPin(false)
               setDraftPin(null)
-            }}
-            onSavePin={async (input, image) => {
-              const pin = await addPin(input, image)
-              setAddingPin(false)
-              setDraftPin(null)
-              setSelectedPinId(pin.id)
-              setSelectedPlace(null)
             }}
             onSelectPlace={(place) => {
               setSelectedPlace(place)
@@ -99,7 +97,7 @@ function App() {
               draftPin={draftPin}
               addingPin={addingPin}
               selectedPinId={selectedPinId}
-              layoutKey={panelExpanded || addingPin ? 'expanded' : 'collapsed'}
+              layoutKey={panelExpanded ? 'expanded' : 'collapsed'}
               onMapClick={(coords) => {
                 setDraftPin(coords)
               }}
@@ -107,6 +105,18 @@ function App() {
                 setSelectedPinId(id)
                 setSelectedPlace(null)
               }}
+              onPinClear={() => {
+                setSelectedPinId(null)
+              }}
+              onStartAdd={() => {
+                setAddingPin(true)
+                setSelectedPinId(null)
+              }}
+              onCancelAdd={() => {
+                setAddingPin(false)
+                setDraftPin(null)
+              }}
+              onSavePin={savePin}
             />
           </Suspense>
         </section>

@@ -1,0 +1,234 @@
+.ph-basemap {
+  height: 100%;
+  width: 100%;
+  z-index: 0;
+}
+
+.ph-basemap .leaflet-control-attribution {
+  font-size: 11px;
+}
+
+.ph-basemap .leaflet-control-zoom a {
+  color: #1f2430;
+}
+
+.ph-basemap .leaflet-top.leaflet-left {
+  margin-top: 10px;
+  margin-left: 10px;
+}
+
+.map-pin {
+  background: none;
+  border: 0;
+}
+
+.map-pin-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 1px 4px rgba(23, 27, 34, 0.28);
+}
+
+.ph-basemap.is-adding-pin {
+  cursor: crosshair;
+}
+
+.ph-basemap.is-adding-pin .leaflet-marker-icon,
+.ph-basemap.is-adding-pin .leaflet-marker-shadow,
+.ph-basemap.is-adding-pin .leaflet-interactive {
+  pointer-events: none;
+}
+
+.map-stage {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.map-navigate,
+.map-add-pin {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+}
+
+.map-add-pin {
+  top: 52px;
+}
+
+.map-add-pin button,
+.map-navigate button {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #1f2430;
+  font: 700 13px/1 'Source Sans 3', 'Segoe UI', sans-serif;
+  box-shadow: 0 1px 4px rgba(23, 27, 34, 0.18);
+  cursor: pointer;
+}
+
+.map-add-hint,
+.map-pin-form {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 500;
+}
+
+.map-add-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #171b22;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(23, 27, 34, 0.16);
+}
+
+.map-pin-form {
+  max-width: 360px;
+  max-height: calc(100% - 24px);
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(23, 27, 34, 0.16);
+}
+
+.pin-verify {
+  display: grid;
+  gap: 8px;
+}
+
+.pin-verify h3 {
+  margin: 0;
+  color: #171b22;
+  font-size: 13px;
+}
+
+.pin-verify ul {
+  display: grid;
+  gap: 6px;
+  max-height: 132px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.pin-verify-item {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #e6e8ee;
+  border-radius: 10px;
+  background: #f7f8fb;
+}
+
+.pin-verify-item.is-match {
+  border-color: #f0c7d0;
+  background: #fff5f7;
+}
+
+.pin-verify-item .place-name {
+  color: #171b22;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pin-verify-item .place-meta {
+  color: #4d5664;
+  font-size: 12px;
+}
+
+.map-pin-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-pin-form-head h2 {
+  margin: 0;
+  color: #171b22;
+  font-size: 16px;
+}
+
+.map-pin-card {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 500;
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+  max-height: calc(100% - 24px);
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(23, 27, 34, 0.16);
+}
+
+.map-pin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-pin-card-head h2 {
+  margin: 0;
+  color: #171b22;
+  font-size: 16px;
+}
+
+.map-pin-card-image {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.map-pin-card-details,
+.map-pin-card-meta {
+  margin: 0;
+  color: #3d4654;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.map-pin-card-meta {
+  color: #4d5664;
+  font-size: 13px;
+}
+
+.pin-popup-image {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  margin-top: 8px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.ph-basemap .leaflet-popup-content {
+  margin: 10px 12px;
+  color: #171b22;
+  font: 14px/1.4 'Source Sans 3', 'Segoe UI', sans-serif;
+}
+
+.ph-basemap .leaflet-popup-content p {
+  margin: 4px 0 0;
+  color: #3d4654;
+}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { PhPlace } from '../data/phPlaces'
+import type { PhPlace } from '../../data/phPlaces'
+import { formatAddedAt, type SharedPin } from '../pins'
 import {
   distanceKm,
   formatCoordinates,
@@ -7,10 +8,7 @@ import {
   groupPinsByNearestPlace,
   listPlaces,
   type Coordinates,
-} from '../location/places'
-import { formatAddedAt } from '../pins/format'
-import type { NewPin, SharedPin } from '../pins/types'
-import { PinForm } from './PinForm'
+} from './places'
 
 type LocationPanelProps = {
   nearest: PhPlace
@@ -18,14 +16,12 @@ type LocationPanelProps = {
   pins: SharedPin[]
   pinsError: string | null
   adding: boolean
-  draftPin: Coordinates | null
   selectedPlaceId: string | null
   selectedPinId: string | null
   expanded: boolean
   onToggleExpanded: () => void
   onStartAdd: () => void
   onCancelAdd: () => void
-  onSavePin: (input: NewPin, image: File | null) => Promise<void>
   onSelectPlace: (place: PhPlace) => void
   onSelectPin: (id: string) => void
 }
@@ -66,14 +62,12 @@ export function LocationPanel({
   pins,
   pinsError,
   adding,
-  draftPin,
   selectedPlaceId,
   selectedPinId,
   expanded,
   onToggleExpanded,
   onStartAdd,
   onCancelAdd,
-  onSavePin,
   onSelectPlace,
   onSelectPin,
 }: LocationPanelProps) {
@@ -238,7 +232,7 @@ export function LocationPanel({
                         ) : null}
 
                         {isCurrent && adding ? (
-                          <PinForm draftPin={draftPin} onSave={onSavePin} />
+                          <p className="pin-hint">Place the pin on the map, then fill in the fields there.</p>
                         ) : null}
 
                         {cityPins.length === 0 ? (
