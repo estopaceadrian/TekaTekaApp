@@ -1,11 +1,14 @@
 import { distanceKm, formatDistance, type Coordinates } from '../location'
 import type { PublicUser } from '../auth/types'
 import type { CommentView, PinConfirmStats, ReactionCount, ReactionEmoji } from '../social/types'
+import { useState } from 'react'
 import { CommentThread } from './CommentThread'
 import { PinConfirmBar } from './PinConfirmBar'
 import { ReactionBar } from './ReactionBar'
+import { ReportForm } from './ReportForm'
 import { formatPinCategory } from './categoryLabels'
-import { formatAddedAt } from './format'
+import { formatPinWhen } from './format'
+import { PinPhoto } from './PinPhoto'
 import type { SharedPin } from './types'
 
 type PostCardProps = {
@@ -53,6 +56,8 @@ export function PostCard({
   onConfirmPin,
   onLogin,
 }: PostCardProps) {
+  const [reporting, setReporting] = useState(false)
+
   return (
     <article className="map-pin-card post-card" aria-label={pin.title}>
       <p className="sheet-grab" aria-hidden="true" />
@@ -61,7 +66,7 @@ export function PostCard({
           <span className="category-badge">{formatPinCategory(pin.category)}</span>
           <h2>{pin.title}</h2>
         </div>
-        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="Close pin and return to the list" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path
               d="M6.4 5.3 12 10.9l5.6-5.6 1.1 1.1-5.6 5.6 5.6 5.6-1.1 1.1L12 13.1l-5.6 5.6-1.1-1.1 5.6-5.6-5.6-5.6z"
@@ -76,13 +81,17 @@ export function PostCard({
         </p>
       ) : null}
       {pin.imageUrl ? (
-        <img className="map-pin-card-image" src={pin.imageUrl} alt="" />
+        <PinPhoto
+          className="map-pin-card-image"
+          src={pin.imageUrl}
+          alt={`Photo of ${pin.title}`}
+        />
       ) : null}
       <p className="map-pin-card-details">{pin.details}</p>
       <p className="map-pin-card-meta">
         {pin.authorUsername ? `${pin.authorUsername} · ` : null}
         {origin ? `${formatDistance(distanceKm(origin, pin))} · ` : null}
-        {formatAddedAt(pin.createdAt)}
+        {formatPinWhen(pin.createdAt)}
       </p>
       <PinConfirmBar
         authorId={pin.authorId}
@@ -103,15 +112,22 @@ export function PostCard({
           <button
             type="button"
             className="text-button text-button-quiet"
-            onClick={() => {
-              const reason = window.prompt('Why are you reporting this pin?')
-              if (reason) void onReportPin(reason)
-            }}
+            onClick={() => setReporting((open) => !open)}
           >
             Report
           </button>
         ) : null}
       </div>
+      {reporting ? (
+        <ReportForm
+          label="Why are you reporting this pin?"
+          onCancel={() => setReporting(false)}
+          onSubmit={async (reason) => {
+            await onReportPin(reason)
+            setReporting(false)
+          }}
+        />
+      ) : null}
       {commentsError ? <p className="form-error">{commentsError}</p> : null}
       <hr className="sheet-divider" />
       <CommentThread

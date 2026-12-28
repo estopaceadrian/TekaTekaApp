@@ -49,12 +49,23 @@ type PhBasemapProps = {
   onSavePin: (input: NewPin, image: File | null) => Promise<void>
 }
 
-function pinIcon(color: string) {
+function escapeHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+function pinIcon(color: string, label?: string, selected = false) {
+  const name = label
+    ? `<span class="map-pin-name">${escapeHtml(label)}</span>`
+    : ''
   return L.divIcon({
-    className: 'map-pin',
-    html: `<span class="map-pin-dot" style="background:${color}"></span>`,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
+    className: selected ? 'map-pin is-selected' : 'map-pin',
+    html: `<span class="map-pin-chip"><span class="map-pin-dot" style="background:${color}"></span>${name}</span>`,
+    iconSize: label ? [156, 30] : [32, 32],
+    iconAnchor: label ? [15, 15] : [16, 16],
   })
 }
 
@@ -152,6 +163,11 @@ function FollowFocus({
       return
     }
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion) {
+      map.setView([lat, lng], zoom, { animate: false })
+      return
+    }
     map.flyTo([lat, lng], zoom, { duration: 0.55, easeLinearity: 0.2 })
   }, [lat, lng, zoom, map])
 
@@ -168,6 +184,11 @@ function MapNavigate({ userLocation }: { userLocation: Coordinates | null }) {
       <button
         type="button"
         onClick={() => {
+          const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          if (reduceMotion) {
+            map.setView([userLocation.lat, userLocation.lng], AREA_ZOOM, { animate: false })
+            return
+          }
           map.flyTo([userLocation.lat, userLocation.lng], AREA_ZOOM, {
             duration: 0.55,
             easeLinearity: 0.2,
@@ -206,18 +227,23 @@ function MapClickCapture({
 function MapPin({
   position,
   color,
+  label,
   interactive = true,
+  zIndexOffset = 0,
 }: {
   position: Coordinates
   color: string
+  label?: string
   interactive?: boolean
+  zIndexOffset?: number
 }) {
-  const icon = useMemo(() => pinIcon(color), [color])
+  const icon = useMemo(() => pinIcon(color, label), [color, label])
   return (
     <Marker
       position={[position.lat, position.lng]}
       icon={icon}
       interactive={interactive}
+      zIndexOffset={zIndexOffset}
     />
   )
 }
@@ -283,7 +309,7 @@ export default function PhBasemap({
         <KeepMapSized layoutKey={layoutKey} />
         <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
         <FollowFocus focus={focus} focusKey={`${addingPin}:${referencePinId ?? ''}:${selectedPinId ?? ''}`} />
-        <MapNavigate userLocation={userLocation} />
+        {selectedPinId && !addingPin ? null : <MapNavigate userLocation={userLocation} />}
         <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
         {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
           <Circle
@@ -298,12 +324,17 @@ export default function PhBasemap({
           />
         ) : null}
         {userLocation ? (
-          <MapPin position={userLocation} color="#1a73e8" interactive={!addingPin} />
+          <MapPin
+            position={userLocation}
+            color="#1a73e8"
+            interactive={!addingPin}
+            zIndexOffset={1000}
+          />
         ) : null}
         {selectedPlace ? (
           <MapPin position={selectedPlace} color="#5b4dff" interactive={!addingPin} />
         ) : null}
-        {draftPin ? <MapPin position={draftPin} color="#d97706" /> : null}
+        {draftPin ? <MapPin position={draftPin} color="#d97706" label="New pin" /> : null}
         {pins.map((pin) => (
           <SharedMapPin
             key={pin.id}
@@ -315,7 +346,9 @@ export default function PhBasemap({
           />
         ))}
       </MapContainer>
-      <MapAddPin addingPin={addingPin} onStartAdd={onStartAdd} />
+      {selectedPinId && !addingPin ? null : (
+        <MapAddPin addingPin={addingPin} onStartAdd={onStartAdd} />
+      )}
       {addingPin && !draftPin ? (
         <p className="map-add-hint">
           {referencePin
@@ -368,13 +401,17 @@ function SharedMapPin({
   onSelect: (id: string) => void
 }) {
   const color = selected ? '#b45309' : referenced ? '#4a6f9c' : '#d97706'
-  const icon = useMemo(() => pinIcon(color), [color])
+  const icon = useMemo(
+    () => pinIcon(color, pin.title, selected || referenced),
+    [color, pin.title, selected, referenced],
+  )
 
   return (
     <Marker
       position={[pin.lat, pin.lng]}
       icon={icon}
       interactive={interactive}
+      zIndexOffset={selected || referenced ? 800 : 0}
       eventHandlers={{
         click: () => onSelect(pin.id),
       }}

@@ -22,7 +22,7 @@ export function LocationGate({ status, onRequestLocation }: LocationGateProps) {
         ? 'Allow location for this site, then try again. The map opens only after your area is known.'
         : status === 'unavailable'
           ? 'This browser could not read your location. Try again from a browser that can share location.'
-          : 'TekaTeka asks for your location first. After that, the map stays on your current area.'
+          : 'Allow location to open the map on your current area. After that you can browse nearby pins, or log in to add one.'
 
   return (
     <div className="app-shell">

@@ -18,7 +18,7 @@ export function PinCard({ pin, origin, onClose }: PinCardProps) {
         </button>
       </div>
       {pin.imageUrl ? (
-        <img className="map-pin-card-image" src={pin.imageUrl} alt="" />
+        <img className="map-pin-card-image" src={pin.imageUrl} alt={`Photo of ${pin.title}`} />
       ) : null}
       <p className="map-pin-card-details">{pin.details}</p>
       <p className="map-pin-card-meta">

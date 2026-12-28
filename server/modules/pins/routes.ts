@@ -13,11 +13,11 @@ import { readSessionToken } from '../../core/session.ts'
 import { POINTS_PIN_CREATE } from '../../../shared/gamification/points.ts'
 import { db } from '../../core/db.ts'
 import { duplicatePinError } from './duplicates.ts'
-import { createGamificationRepository } from '../gamification/repository.ts'
+import { createGamificationService } from '../gamification/service.ts'
 import { pinsService, type PinsService } from './service.ts'
 import { parseNewPin } from './validation.ts'
 
-const gamification = createGamificationRepository(db)
+const gamification = createGamificationService(db)
 
 export async function handlePinsRequest(
   req: IncomingMessage,
@@ -78,6 +78,7 @@ export async function handlePinsRequest(
 
     const created = service.create(parsed, user.id)
     const points = gamification.awardPoints(user.id, POINTS_PIN_CREATE)
+    gamification.syncBadges(user.id, user.username)
     sendJson(res, 201, { ...created, pointsEarned: POINTS_PIN_CREATE, points })
     return
   }

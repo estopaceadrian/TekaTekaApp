@@ -5,9 +5,15 @@ type AppHeaderProps = {
   user?: PublicUser | null
   onOpenLogin?: () => void
   onLogout?: () => void
+  onOpenRewards?: () => void
 }
 
-export function AppHeader({ user = null, onOpenLogin, onLogout }: AppHeaderProps) {
+export function AppHeader({
+  user = null,
+  onOpenLogin,
+  onLogout,
+  onOpenRewards,
+}: AppHeaderProps) {
   return (
     <header className="topbar">
       <a className="brand" href="/">
@@ -26,15 +32,20 @@ export function AppHeader({ user = null, onOpenLogin, onLogout }: AppHeaderProps
         <div className="topbar-actions">
           {user ? (
             <>
-              <div className="user-profile-chip">
+              <button
+                type="button"
+                className="user-profile-chip"
+                onClick={onOpenRewards}
+                aria-label={`Open rewards for ${user.username}`}
+              >
                 <span className="user-chip">
                   {user.username}
                   <span className="user-points" aria-label={`${user.points} points`}>
                     {user.points} pts
                   </span>
                 </span>
-                <UserBadgeStrip badges={user.badges} compact />
-              </div>
+                <UserBadgeStrip badges={user.badges ?? []} compact />
+              </button>
               <button type="button" className="secondary-button" onClick={onLogout}>
                 Log out
               </button>

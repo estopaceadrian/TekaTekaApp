@@ -7,7 +7,10 @@ import { handleAuthRequest } from './modules/auth/index.ts'
 import { handleAdminRequest } from './modules/admin/routes.ts'
 import { handlePinImageRead, handlePinImageUpload } from './modules/images/index.ts'
 import { handlePinsRequest } from './modules/pins/index.ts'
-import { handleLeaderboardRequest } from './modules/gamification/routes.ts'
+import {
+  handleLeaderboardRequest,
+  handleRewardsRequest,
+} from './modules/gamification/routes.ts'
 import { handleSocialRequest } from './modules/social/routes.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
@@ -67,6 +70,11 @@ const server = createServer((req, res) => {
 
   if (url === '/api/leaderboard') {
     void handleLeaderboardRequest(req, res)
+    return
+  }
+
+  if (url === '/api/rewards') {
+    void handleRewardsRequest(req, res)
     return
   }
 

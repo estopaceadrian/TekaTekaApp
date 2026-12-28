@@ -8,7 +8,10 @@ import {
   sendJson,
 } from '../../core/http.ts'
 import { allowWrite } from '../../core/rateLimit.ts'
+import { POINTS_PIN_PHOTO } from '../../../shared/gamification/points.ts'
+import { db } from '../../core/db.ts'
 import { auth } from '../auth/routes.ts'
+import { createGamificationService } from '../gamification/service.ts'
 import { pinsService, type PinsService } from '../pins/index.ts'
 import { readSessionToken } from '../../core/session.ts'
 import { readUploadToken } from '../pins/uploadToken.ts'
@@ -20,6 +23,8 @@ import {
   reencodeImage,
   type ImagesService,
 } from './service.ts'
+
+const rewards = createGamificationService(db)
 
 export async function handlePinImageUpload(
   req: IncomingMessage,
@@ -94,6 +99,13 @@ export async function handlePinImageUpload(
   if (!pin) {
     await images.remove(imageName)
     sendJson(res, 409, { error: 'This pin already has a photo.' })
+    return
+  }
+
+  if (pin.authorId && pin.authorUsername) {
+    const points = rewards.awardPoints(pin.authorId, POINTS_PIN_PHOTO)
+    rewards.syncBadges(pin.authorId, pin.authorUsername)
+    sendJson(res, 200, { ...pin, pointsEarned: POINTS_PIN_PHOTO, points })
     return
   }
 

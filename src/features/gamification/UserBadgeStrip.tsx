@@ -1,3 +1,4 @@
+import { BadgeMark } from './BadgeMark'
 import type { UserBadge } from './types'
 
 type UserBadgeStripProps = {
@@ -20,21 +21,11 @@ export function UserBadgeStrip({ badges, compact = false }: UserBadgeStripProps)
             title={`${badge.label} — ${badge.detail}`}
             aria-label={`${badge.label}: ${badge.detail}`}
           >
-            <span className="user-badge-emoji" aria-hidden="true">
-              {badge.emoji}
-            </span>
+            <BadgeMark id={badge.id} />
             {compact ? null : <span className="user-badge-label">{badge.label}</span>}
           </span>
         </li>
       ))}
     </ul>
   )
-}
-
-export function newBadgeLabels(
-  before: UserBadge[],
-  after: UserBadge[],
-): string[] {
-  const known = new Set(before.map((badge) => badge.id))
-  return after.filter((badge) => !known.has(badge.id)).map((badge) => badge.label)
 }

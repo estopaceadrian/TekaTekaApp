@@ -9,7 +9,13 @@ import {
   useGeolocation,
   type Coordinates,
 } from './features/location'
-import { newBadgeLabels } from './features/gamification'
+import {
+  BadgeUnlock,
+  fetchRewards,
+  newBadges,
+  RewardsPanel,
+} from './features/gamification'
+import type { RewardsView, UserBadge } from './features/gamification/types'
 import { PostCard, usePins, type NewPin } from './features/pins'
 import { usePinSocial } from './features/social/usePinSocial'
 import './App.css'
@@ -32,6 +38,11 @@ function App() {
     () => typeof window === 'undefined' || window.innerWidth > 860,
   )
   const [saveFlash, setSaveFlash] = useState<string | null>(null)
+  const [showRewards, setShowRewards] = useState(false)
+  const [rewards, setRewards] = useState<RewardsView | null>(null)
+  const [rewardsError, setRewardsError] = useState<string | null>(null)
+  const [rewardsLoading, setRewardsLoading] = useState(false)
+  const [unlockedBadges, setUnlockedBadges] = useState<UserBadge[]>([])
 
   const selectedPin = pins.find((pin) => pin.id === selectedPinId) ?? null
   const referencePin = pins.find((pin) => pin.id === referencePinId) ?? null
@@ -46,6 +57,34 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [saveFlash])
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (unlockedBadges.length > 0) {
+        setUnlockedBadges([])
+        return
+      }
+      if (showRewards) {
+        setShowRewards(false)
+        return
+      }
+      if (showLogin) {
+        setShowLogin(false)
+        return
+      }
+      if (addingPin) {
+        clearPendingUpload()
+        setAddingPin(false)
+        setDraftPin(null)
+        setReferencePinId(null)
+        return
+      }
+      if (selectedPinId) setSelectedPinId(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [addingPin, clearPendingUpload, selectedPinId, showLogin, showRewards, unlockedBadges.length])
+
   function focusPin(id: string) {
     if (addingPin) {
       setReferencePinId((current) => (current === id ? null : id))
@@ -53,6 +92,7 @@ function App() {
     }
     setSelectedPinId(id)
     setSelectedPlace(null)
+    if (window.innerWidth <= 860) setPanelExpanded(false)
   }
 
   function startAddingPin() {
@@ -95,14 +135,15 @@ function App() {
     if (points != null) auth.applyPoints(points)
     const next = await auth.syncUser()
     if (prior && next) {
-      const labels = newBadgeLabels(prior.badges, next.badges)
-      if (labels.length > 0) {
-        setSaveFlash(`New badge${labels.length > 1 ? 's' : ''}: ${labels.join(', ')}`)
-      } else if (pointsEarned) {
-        setSaveFlash(`Pin saved · +${pointsEarned} pts`)
+      const unlocked = newBadges(prior.badges, next.badges)
+      const earned = (pointsEarned ?? 0) + (image ? 5 : 0)
+      if (unlocked.length > 0) {
+        setUnlockedBadges(unlocked)
+      } else if (earned) {
+        setSaveFlash(`Pin saved · +${earned} pts`)
       }
     } else if (pointsEarned) {
-      setSaveFlash(`Pin saved · +${pointsEarned} pts`)
+      setSaveFlash(`Pin saved · +${pointsEarned + (image ? 5 : 0)} pts`)
     }
     setAddingPin(false)
     setDraftPin(null)
@@ -116,10 +157,22 @@ function App() {
     if (result?.points != null) auth.applyPoints(result.points)
     const next = await auth.syncUser()
     if (prior && next) {
-      const labels = newBadgeLabels(prior.badges, next.badges)
-      if (labels.length > 0) {
-        setSaveFlash(`New badge${labels.length > 1 ? 's' : ''}: ${labels.join(', ')}`)
-      }
+      const unlocked = newBadges(prior.badges, next.badges)
+      if (unlocked.length > 0) setUnlockedBadges(unlocked)
+    }
+  }
+
+  async function openRewards() {
+    setShowRewards(true)
+    setRewardsLoading(true)
+    setRewardsError(null)
+    try {
+      setRewards(await fetchRewards())
+      await auth.syncUser()
+    } catch (error) {
+      setRewardsError(error instanceof Error ? error.message : 'Could not load rewards.')
+    } finally {
+      setRewardsLoading(false)
     }
   }
 
@@ -134,7 +187,22 @@ function App() {
         user={auth.user}
         onOpenLogin={() => setShowLogin(true)}
         onLogout={() => void auth.logout()}
+        onOpenRewards={() => void openRewards()}
       />
+
+      {showRewards && auth.user ? (
+        <RewardsPanel
+          username={auth.user.username}
+          rewards={rewards}
+          error={rewardsError}
+          loading={rewardsLoading}
+          onClose={() => setShowRewards(false)}
+        />
+      ) : null}
+
+      {unlockedBadges.length > 0 ? (
+        <BadgeUnlock badges={unlockedBadges} onClose={() => setUnlockedBadges([])} />
+      ) : null}
 
       {showLogin && !auth.user ? (
         <div
@@ -178,13 +246,7 @@ function App() {
 
       <div className="workspace">
         <aside
-          className={
-            panelExpanded
-              ? selectedPinId && !addingPin
-                ? 'side-panel is-expanded is-pin-focus'
-                : 'side-panel is-expanded'
-              : 'side-panel'
-          }
+          className={panelExpanded ? 'side-panel is-expanded' : 'side-panel'}
           aria-label="Your location"
         >
           <LocationPanel
@@ -230,13 +292,7 @@ function App() {
               selectedPinId={selectedPinId}
               referencePinId={referencePinId}
               referencePin={referencePin}
-              layoutKey={
-                panelExpanded
-                  ? selectedPinId && !addingPin
-                    ? 'pin-focus'
-                    : 'expanded'
-                  : 'collapsed'
-              }
+              layoutKey={panelExpanded ? 'expanded' : 'collapsed'}
               onMapClick={(coords) => {
                 setDraftPin(coords)
               }}

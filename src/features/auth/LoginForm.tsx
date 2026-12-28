@@ -35,17 +35,27 @@ export function LoginForm({ onLogin, onRegister }: LoginFormProps) {
       <h2 id="login-dialog-title">{mode === 'login' ? 'Log in' : 'Create account'}</h2>
       <p className="login-lede">
         {mode === 'login'
-          ? 'Sign in to add pins, comment, and react.'
+          ? 'Sign in to add pins, confirm notes, comment, and keep rewards.'
           : 'Pick a username and password to join.'}
       </p>
       <label>
         Username
-        <input value={username} onChange={(event) => setUsername(event.target.value)} />
+        <input
+          name="username"
+          autoComplete="username"
+          required
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+        />
       </label>
       <label>
         Password
         <input
           type="password"
+          name="password"
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          required
+          minLength={8}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />

@@ -3,6 +3,7 @@ import type { PublicUser } from '../auth/types'
 import type { CommentView, ReactionCount, ReactionEmoji } from '../social/types'
 import { CommentInput } from './CommentInput'
 import { ReactionBar } from './ReactionBar'
+import { ReportForm } from './ReportForm'
 import { formatAddedAt } from './format'
 
 type CommentThreadProps = {
@@ -25,6 +26,7 @@ function CommentItem({
   onAddComment,
   onReact,
   onReport,
+  commentReactions,
   depth,
 }: {
   comment: CommentView
@@ -34,9 +36,11 @@ function CommentItem({
   onAddComment: (body: string, parentId: string | null) => Promise<void>
   onReact: (commentId: string, emoji: ReactionEmoji) => Promise<void>
   onReport: (commentId: string, reason: string) => Promise<void>
+  commentReactions: Record<string, ReactionCount[]>
   depth: number
 }) {
   const [replying, setReplying] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   return (
     <li className="comment-item">
@@ -59,14 +63,21 @@ function CommentItem({
           <button
             type="button"
             className="text-button"
-            onClick={() => {
-              const reason = window.prompt('Why are you reporting this comment?')
-              if (reason) void onReport(comment.id, reason)
-            }}
+            onClick={() => setReporting((open) => !open)}
           >
             Report
           </button>
         </div>
+      ) : null}
+      {reporting ? (
+        <ReportForm
+          label="Why are you reporting this comment?"
+          onCancel={() => setReporting(false)}
+          onSubmit={async (reason) => {
+            await onReport(comment.id, reason)
+            setReporting(false)
+          }}
+        />
       ) : null}
       {replying ? (
         <CommentInput
@@ -85,10 +96,11 @@ function CommentItem({
               comment={reply}
               user={user}
               commentsClosed={commentsClosed}
-              reactions={[]}
+              reactions={commentReactions[reply.id] ?? []}
               onAddComment={onAddComment}
               onReact={onReact}
               onReport={onReport}
+              commentReactions={commentReactions}
               depth={1}
             />
           ))}
@@ -128,10 +140,14 @@ export function CommentThread({
             onAddComment={onAddComment}
             onReact={onReactComment}
             onReport={onReportComment}
+            commentReactions={commentReactions}
             depth={0}
           />
         ))}
       </ul>
+      {comments.length === 0 && !commentsClosed ? (
+        <p className="pin-hint">No comments yet.</p>
+      ) : null}
       {nextOffset != null ? (
         <button type="button" className="text-button" onClick={() => void onLoadMore()}>
           Load more comments

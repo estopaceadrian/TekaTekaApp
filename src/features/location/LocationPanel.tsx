@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PhPlace } from '../../data/phPlaces'
 import { useLeaderboard, WeekLeaderboard } from '../gamification'
-import { formatAddedAt, type SharedPin } from '../pins'
+import { formatPinCategory } from '../pins/categoryLabels'
+import { PinPhoto } from '../pins/PinPhoto'
+import { formatPinWhen, type SharedPin } from '../pins'
 import {
   distanceKm,
   formatCoordinates,
@@ -32,6 +34,45 @@ type LocationPanelProps = {
   onSelectPin: (id: string) => void
   onClearPin: () => void
   viewerUsername?: string | null
+}
+
+function ParentRail({
+  label,
+  onExpand,
+  collapsePanel,
+  onToggleExpanded,
+}: {
+  label: string
+  onExpand: () => void
+  collapsePanel?: boolean
+  onToggleExpanded: () => void
+}) {
+  return (
+    <aside className="parent-column-rail" aria-label={label}>
+      <div className="parent-rail-controls">
+        {collapsePanel ? (
+          <button
+            type="button"
+            className="rail-toggle"
+            aria-expanded="true"
+            aria-label="Collapse locations"
+            onClick={onToggleExpanded}
+          >
+            <PanelChevron expanded={true} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="rail-toggle"
+          aria-label={`Show ${label}`}
+          onClick={onExpand}
+        >
+          <PanelChevron expanded={false} />
+        </button>
+      </div>
+      <p className="rail-place">{label}</p>
+    </aside>
+  )
 }
 
 function PanelChevron({ expanded }: { expanded: boolean }) {
@@ -94,7 +135,7 @@ export function LocationPanel({
   const isAtNearestCity = focusedCity.id === nearest.id
   const pinFocusMode = Boolean(selectedPinId && !addingPin)
   const focusedPin = selectedPinId ? pins.find((pin) => pin.id === selectedPinId) : null
-  const leaderboardEnabled = expanded && !pinFocusMode
+  const leaderboardEnabled = expanded
   const { board: leaderboardBoard, error: leaderboardError } =
     useLeaderboard(leaderboardEnabled)
 
@@ -127,11 +168,6 @@ export function LocationPanel({
     onSelectPlace(null)
   }
 
-  function openCityPins() {
-    onClearPin()
-    setColumnStack('pins')
-  }
-
   if (!expanded) {
     const railLabel =
       pinFocusMode && focusedPin ? focusedPin.title : focusedCity.name
@@ -151,71 +187,24 @@ export function LocationPanel({
     )
   }
 
-  function ParentRail({
-    label,
-    onExpand,
-    collapsePanel,
-  }: {
-    label: string
-    onExpand: () => void
-    collapsePanel?: boolean
-  }) {
-    return (
-      <aside className="parent-column-rail" aria-label={label}>
-        <div className="parent-rail-controls">
-          {collapsePanel ? (
-            <button
-              type="button"
-              className="rail-toggle"
-              aria-expanded="true"
-              aria-label="Collapse locations"
-              onClick={onToggleExpanded}
-            >
-              <PanelChevron expanded={true} />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="rail-toggle"
-            aria-label={`Show ${label}`}
-            onClick={onExpand}
-          >
-            <PanelChevron expanded={false} />
-          </button>
-        </div>
-        <p className="rail-place">{label}</p>
-      </aside>
-    )
-  }
-
-  if (pinFocusMode) {
-    return (
-      <div className="panel-body panel-body-split panel-body-rails-only">
-        <div className="nav-columns nav-columns-split">
-          <ParentRail label={nearest.province} onExpand={openProvinceCities} />
-          <ParentRail
-            label={focusedCity.name}
-            onExpand={openCityPins}
-            collapsePanel
-          />
-        </div>
-      </div>
-    )
-  }
-
   if (columnStack === 'pins') {
     return (
       <div className="panel-body panel-body-split">
         <div className="nav-columns nav-columns-split">
-          <ParentRail label={nearest.province} onExpand={openProvinceCities} />
+          <ParentRail
+            label={nearest.province}
+            onExpand={openProvinceCities}
+            onToggleExpanded={onToggleExpanded}
+          />
           <section className="nav-column-detail" aria-label={`Pins in ${focusedCity.name}`}>
             <header className="column-head column-head-toolbar">
               <div className="column-head-row">
                 <div>
                   <h2 className="column-title">{focusedCity.name}</h2>
                   <p className="column-meta">
-                    {isAtNearestCity ? 'You are here' : focusedCity.province}
-                    {` · ${formatDistance(distanceKm(origin, focusedCity))}`}
+                    {isAtNearestCity
+                      ? 'You are here'
+                      : `${focusedCity.province} · ${formatDistance(distanceKm(origin, focusedCity))}`}
                   </p>
                 </div>
                 <button
@@ -257,7 +246,11 @@ export function LocationPanel({
             ) : null}
 
             {cityPins.length === 0 ? (
-              <p className="empty column-empty">No pins in this city yet.</p>
+              <p className="empty column-empty">
+                {isAtNearestCity
+                  ? 'No pins here yet. Add a pin to mark a place.'
+                  : 'No pins in this city yet.'}
+              </p>
             ) : (
               <ul className="column-list column-list-pins">
                 {cityPins.map((pin) => (
@@ -276,10 +269,15 @@ export function LocationPanel({
                       <span className="column-item-title">{pin.title}</span>
                       <span className="column-item-meta pin-details">{pin.details}</span>
                       <span className="column-item-meta">
-                        {formatDistance(distanceKm(origin, pin))} · {formatAddedAt(pin.createdAt)}
+                        {pin.category !== 'other' ? `${formatPinCategory(pin.category)} · ` : null}
+                        {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
                       </span>
                       {pin.imageUrl ? (
-                        <img className="pin-list-image" src={pin.imageUrl} alt="" />
+                        <PinPhoto
+                          className="pin-list-image"
+                          src={pin.imageUrl}
+                          alt={`Photo of ${pin.title}`}
+                        />
                       ) : null}
                     </button>
                   </li>

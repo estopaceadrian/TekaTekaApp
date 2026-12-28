@@ -162,6 +162,7 @@ export function PinForm({
         <input
           value={pendingPin?.title ?? title}
           maxLength={80}
+          required={!pendingPin}
           disabled={Boolean(pendingPin)}
           onChange={(event) => setTitle(event.target.value)}
         />
@@ -172,12 +173,13 @@ export function PinForm({
           value={pendingPin?.details ?? details}
           maxLength={500}
           rows={3}
+          required={!pendingPin}
           disabled={Boolean(pendingPin)}
           onChange={(event) => setDetails(event.target.value)}
         />
       </label>
       <label>
-        Image
+        Photo (optional)
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -187,7 +189,7 @@ export function PinForm({
         />
       </label>
       {imagePreview ? (
-        <img className="pin-image-preview" src={imagePreview} alt="" />
+        <img className="pin-image-preview" src={imagePreview} alt="Selected pin photo" />
       ) : null}
       {pendingPin ? (
         <p className="pin-hint">The pin is saved. Retry the photo to finish.</p>

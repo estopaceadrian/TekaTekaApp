@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { POINTS_PIN_CONFIRM } from '../../../shared/gamification/points.ts'
 import { manilaWeekBucket } from '../../../shared/gamification/weekBucket.ts'
 import { createGamificationRepository } from '../gamification/repository.ts'
+import { createGamificationService } from '../gamification/service.ts'
 import { isBlockedSocialText } from '../pins/validation.ts'
 import { createSocialRepository } from './repository.ts'
 import { REACTION_EMOJIS, type CommentView } from './types.ts'
@@ -50,6 +51,7 @@ function buildThread(
 export function createSocialService(database: DatabaseSync) {
   const repo = createSocialRepository(database)
   const gamification = createGamificationRepository(database)
+  const rewards = createGamificationService(database)
 
   function requireOpenPin(pinId: string) {
     if (!repo.pinOpen(pinId)) {
@@ -150,6 +152,12 @@ export function createSocialService(database: DatabaseSync) {
         throw error
       }
       const points = gamification.awardPoints(userId, POINTS_PIN_CONFIRM)
+      const username = (
+        database.prepare(`SELECT username FROM users WHERE id = ?`).get(userId) as
+          | { username: string }
+          | undefined
+      )?.username
+      if (username) rewards.syncBadges(userId, username, now)
       const stats = gamification.confirmationStats(pinId, weekBucket, userId)
       return {
         ...stats,

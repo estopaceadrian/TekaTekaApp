@@ -1,3 +1,7 @@
-export { newBadgeLabels, UserBadgeStrip } from './UserBadgeStrip'
+export { BadgeUnlock } from './BadgeUnlock'
+export { RewardsPanel } from './RewardsPanel'
+export { newBadgeLabels, newBadges } from './badgeDiff'
+export { UserBadgeStrip } from './UserBadgeStrip'
 export { WeekLeaderboard } from './WeekLeaderboard'
+export { fetchRewards } from './api'
 export { useLeaderboard } from './useLeaderboard'

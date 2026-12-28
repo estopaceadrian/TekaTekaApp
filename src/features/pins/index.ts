@@ -1,5 +1,5 @@
 export { PinForm } from './PinForm'
 export { PostCard } from './PostCard'
 export { usePins } from './usePins'
-export { formatAddedAt } from './format'
+export { formatAddedAt, formatPinWhen } from './format'
 export type { NewPin, SharedPin } from './types'

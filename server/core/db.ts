@@ -106,6 +106,12 @@ export function migrate(db: DatabaseSync) {
       created_at TEXT NOT NULL,
       PRIMARY KEY (pin_id, user_id, week_bucket)
     );
+    CREATE TABLE IF NOT EXISTS user_badges (
+      user_id TEXT NOT NULL,
+      badge_id TEXT NOT NULL,
+      earned_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, badge_id)
+    );
   `)
 
   db.exec(`CREATE INDEX IF NOT EXISTS pins_lat_lng ON pins(lat, lng)`)

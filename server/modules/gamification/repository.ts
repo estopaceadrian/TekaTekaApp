@@ -25,6 +25,16 @@ export function createGamificationRepository(database: DatabaseSync) {
       (SELECT COUNT(*) FROM pins p WHERE p.author_id = ? AND p.hidden = 0 AND p.image_name IS NOT NULL) AS pinsWithPhoto,
       (SELECT COUNT(*) FROM pin_confirmations c WHERE c.user_id = ?) AS confirms
   `)
+  const listBadges = database.prepare(`
+    SELECT badge_id AS badgeId, earned_at AS earnedAt
+    FROM user_badges
+    WHERE user_id = ?
+    ORDER BY earned_at ASC, badge_id ASC
+  `)
+  const insertBadge = database.prepare(`
+    INSERT OR IGNORE INTO user_badges (user_id, badge_id, earned_at)
+    VALUES (?, ?, ?)
+  `)
 
   const topContributors = database.prepare(`
     WITH confirms AS (
@@ -34,7 +44,10 @@ export function createGamificationRepository(database: DatabaseSync) {
       GROUP BY user_id
     ),
     creates AS (
-      SELECT author_id AS user_id, COUNT(*) AS pins
+      SELECT
+        author_id AS user_id,
+        COUNT(*) AS pins,
+        SUM(CASE WHEN image_name IS NOT NULL THEN 1 ELSE 0 END) AS photos
       FROM pins
       WHERE hidden = 0
         AND author_id IS NOT NULL
@@ -45,13 +58,14 @@ export function createGamificationRepository(database: DatabaseSync) {
     SELECT
       u.username AS username,
       COALESCE(c.confirms, 0) AS confirms,
-      COALESCE(p.pins, 0) AS pins
+      COALESCE(p.pins, 0) AS pins,
+      COALESCE(p.photos, 0) AS photos
     FROM users u
     LEFT JOIN confirms c ON c.user_id = u.id
     LEFT JOIN creates p ON p.user_id = u.id
     WHERE COALESCE(c.confirms, 0) + COALESCE(p.pins, 0) > 0
     ORDER BY
-      COALESCE(c.confirms, 0) * 2 + COALESCE(p.pins, 0) * 10 DESC,
+      COALESCE(c.confirms, 0) * 2 + COALESCE(p.pins, 0) * 10 + COALESCE(p.photos, 0) * 5 DESC,
       u.username ASC
     LIMIT ?
   `)
@@ -91,7 +105,16 @@ export function createGamificationRepository(database: DatabaseSync) {
         username: string
         confirms: number
         pins: number
+        photos: number
       }>
+    },
+
+    listBadges(userId: string) {
+      return listBadges.all(userId) as Array<{ badgeId: string; earnedAt: string }>
+    },
+
+    persistBadge(userId: string, badgeId: string, earnedAt: string) {
+      insertBadge.run(userId, badgeId, earnedAt)
     },
 
     userActivity(userId: string) {

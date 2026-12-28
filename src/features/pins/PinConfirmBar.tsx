@@ -36,8 +36,8 @@ export function PinConfirmBar({
   const agreeLine =
     stats && stats.count > 0
       ? stats.count === 1
-        ? '1 driver confirmed this week'
-        : `${stats.count} drivers confirmed this week`
+        ? '1 person confirmed this week'
+        : `${stats.count} people confirmed this week`
       : null
 
   const isAuthor = user != null && authorId != null && user.id === authorId
@@ -53,14 +53,14 @@ export function PinConfirmBar({
         {user ? (
           <button
             type="button"
-            className="primary-button primary-button-compact"
+            className="primary-button pin-confirm-action"
             disabled={busy || stats?.mine || isAuthor}
             onClick={() => onConfirm()}
           >
-            {stats?.mine ? 'Confirmed this week' : 'Still accurate'}
+            {busy ? 'Saving…' : stats?.mine ? 'Confirmed this week' : 'Still accurate'}
           </button>
         ) : (
-          <button type="button" className="secondary-button" onClick={onLogin}>
+          <button type="button" className="primary-button pin-confirm-action" onClick={onLogin}>
             Log in to confirm
           </button>
         )}
