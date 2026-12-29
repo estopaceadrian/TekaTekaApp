@@ -35,8 +35,8 @@ export function LoginForm({ onLogin, onRegister }: LoginFormProps) {
       <h2 id="login-dialog-title">{mode === 'login' ? 'Log in' : 'Create account'}</h2>
       <p className="login-lede">
         {mode === 'login'
-          ? 'Sign in to add pins, confirm notes, comment, and keep rewards.'
-          : 'Pick a username and password to join.'}
+          ? 'Sign in to keep your score and confirm local pins.'
+          : 'Pick a username and password to keep your score.'}
       </p>
       <label>
         Username

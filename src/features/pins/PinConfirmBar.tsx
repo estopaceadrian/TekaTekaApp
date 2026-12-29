@@ -7,7 +7,10 @@ type PinConfirmBarProps = {
   stats: PinConfirmStats | null
   busy: boolean
   toast: string | null
+  nearby: boolean
+  changing: boolean
   onConfirm: () => void
+  onChanged: () => void
   onLogin: () => void
 }
 
@@ -20,7 +23,8 @@ function formatCheckedAgo(iso: string | null): string | null {
   if (minutes < 60) return `Checked ${minutes}m ago`
   const hours = Math.floor(minutes / 60)
   if (hours < 48) return `Checked ${hours}h ago`
-  return null
+  const days = Math.floor(hours / 24)
+  return `Checked ${days}d ago`
 }
 
 export function PinConfirmBar({
@@ -29,7 +33,10 @@ export function PinConfirmBar({
   stats,
   busy,
   toast,
+  nearby,
+  changing,
   onConfirm,
+  onChanged,
   onLogin,
 }: PinConfirmBarProps) {
   const checked = formatCheckedAgo(stats?.lastAt ?? null)
@@ -49,6 +56,9 @@ export function PinConfirmBar({
           {toast}
         </p>
       ) : null}
+      {nearby && !isAuthor && !stats?.mine ? (
+        <p className="pin-confirm-nearby">You are near this pin. Still accurate?</p>
+      ) : null}
       <div className="pin-confirm-row">
         {user ? (
           <button
@@ -62,6 +72,20 @@ export function PinConfirmBar({
         ) : (
           <button type="button" className="primary-button pin-confirm-action" onClick={onLogin}>
             Log in to confirm
+          </button>
+        )}
+        {user ? (
+          <button
+            type="button"
+            className="secondary-button pin-confirm-action"
+            disabled={changing}
+            onClick={() => onChanged()}
+          >
+            {isAuthor ? 'Update details' : 'It changed'}
+          </button>
+        ) : (
+          <button type="button" className="secondary-button pin-confirm-action" onClick={onLogin}>
+            Log in to update
           </button>
         )}
         <ConfirmHint user={user} isAuthor={isAuthor} />
@@ -80,10 +104,10 @@ function ConfirmHint({
   isAuthor: boolean
 }) {
   if (!user) {
-    return <p className="pin-confirm-hint">Confirmations earn 2 points this week.</p>
+    return <p className="pin-confirm-hint">Confirmations earn 2 EXP this week.</p>
   }
   if (isAuthor) {
     return <p className="pin-confirm-hint">Others can confirm your pin is still right.</p>
   }
-  return <p className="pin-confirm-hint">One confirm per pin per week · +2 pts</p>
+  return <p className="pin-confirm-hint">One confirm per pin per week · +2 EXP</p>
 }

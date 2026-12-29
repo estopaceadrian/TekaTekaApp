@@ -1,4 +1,11 @@
-import type { CommentView, PinConfirmStats, ReactionCount, ReactionEmoji } from './types'
+import type {
+  CommentView,
+  PinConfirmStats,
+  PinVoteResult,
+  PinVoteStats,
+  ReactionCount,
+  ReactionEmoji,
+} from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -23,14 +30,31 @@ export async function fetchPinConfirmations(pinId: string): Promise<PinConfirmSt
 
 export async function confirmPin(
   pinId: string,
+  coords: { lat: number; lng: number },
 ): Promise<PinConfirmStats & { pointsEarned: number; points: number }> {
   const response = await send(`/api/pins/${pinId}/confirmations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify({ lat: coords.lat, lng: coords.lng }),
   })
   if (!response.ok) throw new Error(await readError(response, 'Could not confirm.'))
   return (await response.json()) as PinConfirmStats & { pointsEarned: number; points: number }
+}
+
+export async function fetchPinVotes(pinId: string): Promise<PinVoteStats> {
+  const response = await send(`/api/pins/${pinId}/votes`)
+  if (!response.ok) throw new Error('Could not load votes.')
+  return (await response.json()) as PinVoteStats
+}
+
+export async function votePin(pinId: string, value: 1 | -1): Promise<PinVoteResult> {
+  const response = await send(`/api/pins/${pinId}/votes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value }),
+  })
+  if (!response.ok) throw new Error(await readError(response, 'Could not save the vote.'))
+  return (await response.json()) as PinVoteResult
 }
 
 export async function fetchPinReactions(pinId: string): Promise<ReactionCount[]> {

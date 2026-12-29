@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { POINTS_PIN_CONFIRM } from '../../../shared/gamification/points.ts'
+import { distanceKm } from '../../core/geo.ts'
 import { manilaWeekBucket } from '../../../shared/gamification/weekBucket.ts'
 import { createGamificationRepository } from '../gamification/repository.ts'
 import { createGamificationService } from '../gamification/service.ts'
+import { createPinsRepository } from '../pins/repository.ts'
 import { isBlockedSocialText } from '../pins/validation.ts'
 import { createSocialRepository } from './repository.ts'
 import { REACTION_EMOJIS, type CommentView } from './types.ts'
@@ -50,6 +52,7 @@ function buildThread(
 
 export function createSocialService(database: DatabaseSync) {
   const repo = createSocialRepository(database)
+  const pins = createPinsRepository(database)
   const gamification = createGamificationRepository(database)
   const rewards = createGamificationService(database)
 
@@ -131,11 +134,23 @@ export function createSocialService(database: DatabaseSync) {
       return gamification.confirmationStats(pinId, weekBucket, userId)
     },
 
-    confirm(pinId: string, userId: string, now = new Date()) {
+    confirm(
+      pinId: string,
+      userId: string,
+      visitor: { lat: number; lng: number },
+      now = new Date(),
+    ) {
       const pin = repo.pinForConfirm(pinId)
       if (!pin) throw new SocialError(404, 'Pin not found.')
       if (pin.authorId === userId) {
         throw new SocialError(400, 'You cannot confirm your own pin.')
+      }
+      if (
+        !Number.isFinite(visitor.lat) ||
+        !Number.isFinite(visitor.lng) ||
+        distanceKm(visitor, pin) > 20
+      ) {
+        throw new SocialError(400, 'Confirm a pin in your current area.')
       }
       const weekBucket = manilaWeekBucket(now)
       const existing = gamification.confirmationStats(pinId, weekBucket, userId)
@@ -163,6 +178,64 @@ export function createSocialService(database: DatabaseSync) {
         ...stats,
         pointsEarned: POINTS_PIN_CONFIRM,
         points,
+      }
+    },
+
+    votes(pinId: string, userId: string | null) {
+      const pin = pins.getVoteTarget(pinId)
+      if (!pin || pin.hidden === 1) throw new SocialError(404, 'Pin not found.')
+      return {
+        score: pin.score,
+        ...repo.voteStats(pinId, userId),
+      }
+    },
+
+    vote(pinId: string, userId: string, value: number, now = new Date()) {
+      if (value !== 1 && value !== -1) {
+        throw new SocialError(400, 'Vote up or down.')
+      }
+      const pin = pins.getVoteTarget(pinId)
+      if (!pin || pin.hidden === 1) throw new SocialError(404, 'Pin not found.')
+      if (pin.authorId === userId) {
+        throw new SocialError(400, 'You cannot vote on your own pin.')
+      }
+
+      database.exec('BEGIN IMMEDIATE')
+      try {
+        const latest = pins.getVoteTarget(pinId)
+        if (!latest || latest.hidden === 1) throw new SocialError(404, 'Pin not found.')
+        const existing = repo.voteFor(pinId, userId)
+        let delta = value
+        let mine = value
+        if (existing === value) {
+          repo.clearVote(pinId, userId)
+          delta = -value
+          mine = 0
+        } else {
+          repo.setVote(pinId, userId, value, now.toISOString())
+          delta = existing == null ? value : value - existing
+        }
+
+        const score = latest.score + delta
+        pins.setScore(pinId, score)
+        const removed = score <= 0
+        if (removed) {
+          pins.hide(pinId)
+          pins.addChangelog(latest, 'votes', now.toISOString())
+        }
+
+        const stats = repo.voteStats(pinId, userId)
+        database.exec('COMMIT')
+        return {
+          score,
+          up: stats.up,
+          down: stats.down,
+          mine,
+          removed,
+        }
+      } catch (error) {
+        database.exec('ROLLBACK')
+        throw error
       }
     },
   }

@@ -5,13 +5,22 @@ import {
   fetchComments,
   fetchPinConfirmations,
   fetchPinReactions,
+  fetchPinVotes,
   postComment,
   reportComment,
   reportPin,
   toggleCommentReaction,
   togglePinReaction,
+  votePin,
 } from './api'
-import type { CommentView, PinConfirmStats, ReactionCount, ReactionEmoji } from './types'
+import type {
+  CommentView,
+  PinConfirmStats,
+  PinVoteResult,
+  PinVoteStats,
+  ReactionCount,
+  ReactionEmoji,
+} from './types'
 
 async function loadCommentReactions(comments: CommentView[]) {
   const ids = comments.flatMap((comment) => [
@@ -24,13 +33,20 @@ async function loadCommentReactions(comments: CommentView[]) {
   return Object.fromEntries(pairs) as Record<string, ReactionCount[]>
 }
 
-export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
+export function usePinSocial(
+  pinId: string | null,
+  socialEnabled: boolean,
+  origin: { lat: number; lng: number } | null,
+) {
   const [comments, setComments] = useState<CommentView[]>([])
   const [reactions, setReactions] = useState<ReactionCount[]>([])
   const [commentReactions, setCommentReactions] = useState<Record<string, ReactionCount[]>>({})
   const [confirmations, setConfirmations] = useState<PinConfirmStats | null>(null)
   const [confirmBusy, setConfirmBusy] = useState(false)
   const [confirmToast, setConfirmToast] = useState<string | null>(null)
+  const [votes, setVotes] = useState<PinVoteStats | null>(null)
+  const [voteBusy, setVoteBusy] = useState(false)
+  const [voteError, setVoteError] = useState<string | null>(null)
   const [nextOffset, setNextOffset] = useState<number | null>(0)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,9 +59,20 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     }
   }, [pinId])
 
+  const reloadVotes = useCallback(async () => {
+    if (!pinId) return
+    try {
+      setVotes(await fetchPinVotes(pinId))
+      setVoteError(null)
+    } catch {
+      setVotes(null)
+    }
+  }, [pinId])
+
   const reload = useCallback(async () => {
     if (!pinId) return
     void reloadConfirmations()
+    void reloadVotes()
     if (!socialEnabled) {
       setComments([])
       setReactions([])
@@ -67,7 +94,7 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     } catch {
       setError('Could not load comments.')
     }
-  }, [pinId, reloadConfirmations, socialEnabled])
+  }, [pinId, reloadConfirmations, reloadVotes, socialEnabled])
 
   useEffect(() => {
     void reload()
@@ -84,7 +111,9 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     const page = await fetchComments(pinId, nextOffset)
     setComments((current) => {
       const merged = [...current, ...page.items]
-      void loadCommentReactions(merged).then(setCommentReactions)
+      void loadCommentReactions(page.items).then((next) => {
+        setCommentReactions((existing) => ({ ...existing, ...next }))
+      })
       return merged
     })
     setNextOffset(page.nextOffset)
@@ -125,17 +154,49 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     await reportComment(commentId, reason)
   }, [])
 
+  const voteThisPin = useCallback(
+    async (value: 1 | -1): Promise<PinVoteResult | null> => {
+      if (!pinId) return null
+      setVoteBusy(true)
+      setVoteError(null)
+      try {
+        const result = await votePin(pinId, value)
+        setVotes({
+          score: result.score,
+          up: result.up,
+          down: result.down,
+          mine: result.mine,
+        })
+        return result
+      } catch (error) {
+        setVoteError(error instanceof Error ? error.message : 'Could not save the vote.')
+        return null
+      } finally {
+        setVoteBusy(false)
+      }
+    },
+    [pinId],
+  )
+
   const confirmThisPin = useCallback(async () => {
     if (!pinId) return null
+    if (!origin) {
+      setConfirmToast('Share your location to confirm.')
+      return null
+    }
     setConfirmBusy(true)
     try {
-      const result = await confirmPin(pinId)
+      const result = await confirmPin(pinId, origin)
       setConfirmations({
         count: result.count,
         lastAt: result.lastAt,
         mine: result.mine,
       })
-      setConfirmToast(`Thanks! +${result.pointsEarned} pts`)
+      const impact =
+        result.count === 1
+          ? '1 person confirmed this week'
+          : `${result.count} people confirmed this week`
+      setConfirmToast(`${impact} · +${result.pointsEarned} EXP`)
       return result
     } catch (error) {
       setConfirmToast(error instanceof Error ? error.message : 'Could not confirm.')
@@ -143,7 +204,7 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     } finally {
       setConfirmBusy(false)
     }
-  }, [pinId])
+  }, [origin, pinId])
 
   return {
     comments,
@@ -152,6 +213,9 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     confirmations,
     confirmBusy,
     confirmToast,
+    votes,
+    voteBusy,
+    voteError,
     nextOffset,
     error,
     reload,
@@ -160,6 +224,7 @@ export function usePinSocial(pinId: string | null, socialEnabled: boolean) {
     reactToPin,
     reactToComment,
     confirmThisPin,
+    voteThisPin,
     reportThisPin,
     reportThisComment,
   }

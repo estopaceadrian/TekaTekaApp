@@ -12,6 +12,18 @@ export type SharedPin = {
   authorUsername: string | null
   authorId: string | null
   commentsClosed: boolean
+  score: number
+  confirmsThisWeek?: number
+}
+
+export type PinChangelogEntry = {
+  id: string
+  pinId: string
+  title: string
+  lat: number
+  lng: number
+  reason: string
+  createdAt: string
 }
 
 export type CreatedPin = SharedPin & {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CURRENT_AREA_RADIUS_KM, type Coordinates } from '../location'
-import { createPin, fetchPins, uploadPinImage } from './api'
+import { createPin, fetchPinChangelog, fetchPins, uploadPinImage } from './api'
 import { collapsePins } from './duplicates'
-import type { CreatedPin, NewPin, SharedPin } from './types'
+import type { CreatedPin, NewPin, PinChangelogEntry, SharedPin } from './types'
 
 const POLL_MS = 15000
 
@@ -22,6 +22,7 @@ function withoutToken(pin: CreatedPin): {
 
 export function usePins(origin: Coordinates | null) {
   const [pins, setPins] = useState<SharedPin[]>([])
+  const [changelog, setChangelog] = useState<PinChangelogEntry[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pendingPin, setPendingPin] = useState<SharedPin | null>(null)
   const pendingUpload = useRef<PendingUpload | null>(null)
@@ -37,13 +38,18 @@ export function usePins(origin: Coordinates | null) {
 
     async function load() {
       try {
-        const next = await fetchPins({
+        const area = {
           lat: areaLat,
           lng: areaLng,
           radiusKm: CURRENT_AREA_RADIUS_KM,
-        })
+        }
+        const [next, nextChangelog] = await Promise.all([
+          fetchPins(area),
+          fetchPinChangelog(area),
+        ])
         if (!cancelled) {
           setPins(collapsePins(next))
+          setChangelog(nextChangelog)
           setError(null)
         }
       } catch {
@@ -54,19 +60,47 @@ export function usePins(origin: Coordinates | null) {
     }
 
     void load()
-    const timer = window.setInterval(() => {
+    let timer = 0
+    function startPolling() {
+      window.clearInterval(timer)
+      if (document.hidden) return
+      timer = window.setInterval(() => {
+        void load()
+      }, POLL_MS)
+    }
+    function onVisibility() {
+      if (document.hidden) {
+        window.clearInterval(timer)
+        return
+      }
       void load()
-    }, POLL_MS)
+      startPolling()
+    }
+    startPolling()
+    document.addEventListener('visibilitychange', onVisibility)
 
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [lat, lng])
 
   const rememberPin = useCallback((pin: SharedPin) => {
     setPins((current) => collapsePins([pin, ...current.filter((item) => item.id !== pin.id)]))
   }, [])
+
+  const dropPin = useCallback((id: string) => {
+    setPins((current) => current.filter((item) => item.id !== id))
+  }, [])
+
+  const reloadPins = useCallback(async () => {
+    if (lat == null || lng == null) return
+    const area = { lat, lng, radiusKm: CURRENT_AREA_RADIUS_KM }
+    const [next, nextChangelog] = await Promise.all([fetchPins(area), fetchPinChangelog(area)])
+    setPins(collapsePins(next))
+    setChangelog(nextChangelog)
+  }, [lat, lng])
 
   const clearPendingUpload = useCallback(() => {
     pendingUpload.current = null
@@ -107,9 +141,13 @@ export function usePins(origin: Coordinates | null) {
 
   return {
     pins: origin ? pins : [],
+    changelog: origin ? changelog : [],
     error,
     addPin,
     pendingPin,
     clearPendingUpload,
+    rememberPin,
+    dropPin,
+    reloadPins,
   }
 }

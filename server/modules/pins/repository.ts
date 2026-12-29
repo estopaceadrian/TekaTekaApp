@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { isPinCategory } from '../../../shared/pins/categories.ts'
 import { mentionsReviewTerms } from '../../../shared/pins/moderation.ts'
+import { PIN_START_SCORE } from '../../../shared/pins/votes.ts'
 import { db } from '../../core/db.ts'
 import { areaBox, distanceKm, type AreaQuery } from '../../core/geo.ts'
 import type { CreatedPin, NewPin, ReviewPin, SharedPin } from './types.ts'
@@ -18,6 +19,7 @@ type PinRow = {
   authorUsername: string | null
   authorId: string | null
   commentsClosed: number
+  score: number
 }
 
 type UploadRow = {
@@ -41,7 +43,8 @@ function isPinRow(row: unknown): row is PinRow {
     (pin.imageName == null || typeof pin.imageName === 'string') &&
     (pin.authorUsername == null || typeof pin.authorUsername === 'string') &&
     (pin.authorId == null || typeof pin.authorId === 'string') &&
-    typeof pin.commentsClosed === 'number'
+    typeof pin.commentsClosed === 'number' &&
+    typeof pin.score === 'number'
   )
 }
 
@@ -70,6 +73,7 @@ function toSharedPin(row: PinRow): SharedPin {
     authorUsername: row.authorUsername,
     authorId: row.authorId,
     commentsClosed: row.commentsClosed === 1,
+    score: row.score,
   }
 }
 
@@ -85,7 +89,8 @@ const PIN_SELECT = `
     p.image_name AS imageName,
   u.username AS authorUsername,
   p.author_id AS authorId,
-  p.comments_closed AS commentsClosed
+  p.comments_closed AS commentsClosed,
+  p.score AS score
   FROM pins p
   LEFT JOIN users u ON u.id = p.author_id
 `
@@ -102,9 +107,9 @@ export function createPinsRepository(database: DatabaseSync = db) {
   const insertStatement = database.prepare(`
     INSERT INTO pins (
       id, title, details, lat, lng, created_at, image_name, upload_token_hash,
-      category, author_id, comments_closed, hidden
+      category, author_id, comments_closed, hidden, score
     )
-    VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 0)
+    VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 0, ?)
   `)
 
   const getStatement = database.prepare(`${PIN_SELECT} WHERE p.id = ? AND p.hidden = 0`)
@@ -130,6 +135,33 @@ export function createPinsRepository(database: DatabaseSync = db) {
   `)
 
   const hidePinStatement = database.prepare(`UPDATE pins SET hidden = 1 WHERE id = ?`)
+  const getScoreStatement = database.prepare(`
+    SELECT id, title, lat, lng, score, author_id AS authorId, hidden
+    FROM pins
+    WHERE id = ?
+  `)
+  const setScoreStatement = database.prepare(`UPDATE pins SET score = ? WHERE id = ? AND hidden = 0`)
+  const updateDetailsStatement = database.prepare(`
+    UPDATE pins
+    SET details = ?, comments_closed = ?
+    WHERE id = ? AND hidden = 0
+  `)
+  const insertChangelogStatement = database.prepare(`
+    INSERT INTO pin_changelog (id, pin_id, title, lat, lng, reason, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `)
+  const listChangelogStatement = database.prepare(`
+    SELECT id, pin_id AS pinId, title, lat, lng, reason, created_at AS createdAt
+    FROM pin_changelog
+    WHERE lat BETWEEN ? AND ?
+      AND lng BETWEEN ? AND ?
+    ORDER BY created_at DESC, id DESC
+  `)
+  const confirmCountStatement = database.prepare(`
+    SELECT COUNT(*) AS count
+    FROM pin_confirmations
+    WHERE pin_id = ? AND week_bucket = ?
+  `)
 
   return {
     listInArea(area: AreaQuery): SharedPin[] {
@@ -178,6 +210,7 @@ export function createPinsRepository(database: DatabaseSync = db) {
         authorUsername: null,
         authorId,
         commentsClosed: commentsClosed === 1,
+        score: PIN_START_SCORE,
         uploadToken,
       }
 
@@ -192,6 +225,7 @@ export function createPinsRepository(database: DatabaseSync = db) {
         pin.category,
         authorId,
         commentsClosed,
+        PIN_START_SCORE,
       )
 
       return { ...this.getById(pin.id)!, uploadToken }
@@ -222,6 +256,88 @@ export function createPinsRepository(database: DatabaseSync = db) {
 
     hide(id: string) {
       hidePinStatement.run(id)
+    },
+
+    getVoteTarget(id: string) {
+      return getScoreStatement.get(id) as
+        | {
+            id: string
+            title: string
+            lat: number
+            lng: number
+            score: number
+            authorId: string | null
+            hidden: number
+          }
+        | undefined
+    },
+
+    setScore(id: string, score: number) {
+      setScoreStatement.run(score, id)
+    },
+
+    updateDetails(id: string, details: string, commentsClosed: boolean) {
+      const result = updateDetailsStatement.run(details, commentsClosed ? 1 : 0, id)
+      if (result.changes === 0) return null
+      return this.getById(id)
+    },
+
+    addChangelog(
+      pin: { id: string; title: string; lat: number; lng: number },
+      reason: string,
+      createdAt: string,
+    ) {
+      insertChangelogStatement.run(
+        crypto.randomUUID(),
+        pin.id,
+        pin.title,
+        pin.lat,
+        pin.lng,
+        reason,
+        createdAt,
+      )
+    },
+
+    confirmCountThisWeek(pinId: string, weekBucket: string) {
+      const row = confirmCountStatement.get(pinId, weekBucket) as { count: number }
+      return row.count
+    },
+
+    confirmCountsThisWeek(pinIds: string[], weekBucket: string) {
+      const counts = new Map<string, number>()
+      if (pinIds.length === 0) return counts
+      const placeholders = pinIds.map(() => '?').join(', ')
+      const rows = database
+        .prepare(
+          `SELECT pin_id AS pinId, COUNT(*) AS count
+           FROM pin_confirmations
+           WHERE week_bucket = ? AND pin_id IN (${placeholders})
+           GROUP BY pin_id`,
+        )
+        .all(weekBucket, ...pinIds) as Array<{ pinId: string; count: number }>
+      for (const row of rows) counts.set(row.pinId, row.count)
+      return counts
+    },
+
+    listChangelog(area: AreaQuery) {
+      const box = areaBox(area)
+      const rows = listChangelogStatement.all(
+        box.minLat,
+        box.maxLat,
+        box.minLng,
+        box.maxLng,
+      ) as Array<{
+        id: string
+        pinId: string
+        title: string
+        lat: number
+        lng: number
+        reason: string
+        createdAt: string
+      }>
+      return rows
+        .filter((entry) => distanceKm(area, entry) <= area.radiusKm)
+        .slice(0, 40)
     },
   }
 }

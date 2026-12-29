@@ -3,7 +3,7 @@ import type { PhPlace } from '../../data/phPlaces'
 import { useLeaderboard, WeekLeaderboard } from '../gamification'
 import { formatPinCategory } from '../pins/categoryLabels'
 import { PinPhoto } from '../pins/PinPhoto'
-import { formatPinWhen, type SharedPin } from '../pins'
+import { PinChangelog, formatPinWhen, type PinChangelogEntry, type SharedPin } from '../pins'
 import {
   distanceKm,
   formatCoordinates,
@@ -20,6 +20,7 @@ type LocationPanelProps = {
   nearest: PhPlace
   origin: Coordinates
   pins: SharedPin[]
+  changelog: PinChangelogEntry[]
   pinsError: string | null
   adding: boolean
   addingPin: boolean
@@ -94,6 +95,7 @@ export function LocationPanel({
   nearest,
   origin,
   pins,
+  changelog,
   pinsError,
   adding,
   addingPin,
@@ -135,9 +137,17 @@ export function LocationPanel({
   const isAtNearestCity = focusedCity.id === nearest.id
   const pinFocusMode = Boolean(selectedPinId && !addingPin)
   const focusedPin = selectedPinId ? pins.find((pin) => pin.id === selectedPinId) : null
-  const leaderboardEnabled = expanded
-  const { board: leaderboardBoard, error: leaderboardError } =
-    useLeaderboard(leaderboardEnabled)
+  const { board: leaderboardBoard, error: leaderboardError } = useLeaderboard(true)
+  const you = viewerUsername
+    ? leaderboardBoard?.entries.find((row) => row.username === viewerUsername)
+    : null
+  const pinsToConfirm = useMemo(() => {
+    return [...pins]
+      .filter((pin) => !viewerUsername || pin.authorUsername !== viewerUsername)
+      .sort((a, b) => distanceKm(origin, a) - distanceKm(origin, b))
+      .slice(0, 3)
+  }, [origin, pins, viewerUsername])
+  const closestAreaPin = pinsToConfirm[0] ?? pins[0] ?? null
 
   useEffect(() => {
     if (selectedPlaceId) {
@@ -183,6 +193,9 @@ export function LocationPanel({
           <PanelChevron expanded={false} />
         </button>
         <p className="rail-place">{railLabel}</p>
+        <p className="rail-week">
+          {you ? `This week · #${you.rank}` : 'This week'}
+        </p>
       </div>
     )
   }
@@ -217,9 +230,9 @@ export function LocationPanel({
                   <PanelChevron expanded={true} />
                 </button>
               </div>
-              {isAtNearestCity ? (
-                <div className="pin-toolbar column-pin-toolbar">
-                  {adding ? (
+              <div className="pin-toolbar column-pin-toolbar">
+                {isAtNearestCity ? (
+                  adding ? (
                     <button type="button" className="text-button" onClick={onCancelAdd}>
                       Cancel add pin
                     </button>
@@ -231,9 +244,12 @@ export function LocationPanel({
                     >
                       Add pin
                     </button>
-                  )}
-                </div>
-              ) : null}
+                  )
+                ) : null}
+                <button type="button" className="text-button" onClick={openProvinceCities}>
+                  Find city
+                </button>
+              </div>
             </header>
 
             {pinsError ? <p className="form-error panel-error">{pinsError}</p> : null}
@@ -246,11 +262,22 @@ export function LocationPanel({
             ) : null}
 
             {cityPins.length === 0 ? (
-              <p className="empty column-empty">
-                {isAtNearestCity
-                  ? 'No pins here yet. Add a pin to mark a place.'
-                  : 'No pins in this city yet.'}
-              </p>
+              <div className="empty column-empty">
+                <p>
+                  {isAtNearestCity
+                    ? 'No pins here yet. Add a pin to mark a place.'
+                    : 'No pins in this city yet.'}
+                </p>
+                {closestAreaPin ? (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => onSelectPin(closestAreaPin.id)}
+                  >
+                    Confirm a nearby pin
+                  </button>
+                ) : null}
+              </div>
             ) : (
               <ul className="column-list column-list-pins">
                 {cityPins.map((pin) => (
@@ -270,7 +297,11 @@ export function LocationPanel({
                       <span className="column-item-meta pin-details">{pin.details}</span>
                       <span className="column-item-meta">
                         {pin.category !== 'other' ? `${formatPinCategory(pin.category)} · ` : null}
+                        {pin.score} {pin.score === 1 ? 'pt' : 'pts'} ·{' '}
                         {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
+                        {pin.confirmsThisWeek
+                          ? ` · ${pin.confirmsThisWeek} this week`
+                          : ' · No confirms this week'}
                       </span>
                       {pin.imageUrl ? (
                         <PinPhoto
@@ -284,6 +315,30 @@ export function LocationPanel({
                 ))}
               </ul>
             )}
+            {pinsToConfirm.length > 0 && !addingPin ? (
+              <section className="pins-to-confirm" aria-labelledby="pins-to-confirm-title">
+                <h2 className="pins-to-confirm-title" id="pins-to-confirm-title">
+                  Pins to confirm
+                </h2>
+                <ul className="pins-to-confirm-list">
+                  {pinsToConfirm.map((pin) => (
+                    <li key={pin.id}>
+                      <button
+                        type="button"
+                        className="column-item"
+                        onClick={() => onSelectPin(pin.id)}
+                      >
+                        <span className="column-item-title">{pin.title}</span>
+                        <span className="column-item-meta">
+                          {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <PinChangelog entries={changelog} />
             <WeekLeaderboard
               board={leaderboardBoard}
               error={leaderboardError}

@@ -60,17 +60,21 @@ describe('social service', () => {
   it('confirms pins for points even when comments are closed', () => {
     const { social, user } = setup()
   const now = new Date('2025-12-30T00:00:00.000Z')
-    const result = social.confirm('closed', user.id, now)
+    const here = { lat: 14, lng: 121 }
+    const result = social.confirm('closed', user.id, here, now)
     assert.equal(result.pointsEarned, 2)
     assert.equal(result.mine, true)
     assert.equal(result.count, 1)
-    assert.throws(() => social.confirm('closed', user.id, now), /already confirmed/)
+    assert.throws(() => social.confirm('closed', user.id, here, now), /already confirmed/)
+    assert.throws(
+      () => social.confirm('open', user.id, { lat: 16.06, lng: 120.35 }),
+      /current area/,
+    )
   })
 
   it('blocks confirming your own pin', () => {
     const database = new DatabaseSync(':memory:')
     migrate(database)
-    const auth = createAuthService(database)
     const social = createSocialService(database)
     database.prepare(`
       INSERT INTO users (id, username, password_hash, is_admin, points)
@@ -80,6 +84,6 @@ describe('social service', () => {
       INSERT INTO pins (id, title, details, lat, lng, created_at, category, comments_closed, hidden, author_id)
       VALUES ('mine', 'Mine', 'My pin', 14, 121, '2026-01-01T00:00:00.000Z', 'other', 0, 0, 'me')
     `).run()
-    assert.throws(() => social.confirm('mine', 'me'), /own pin/)
+    assert.throws(() => social.confirm('mine', 'me', { lat: 14, lng: 121 }), /own pin/)
   })
 })

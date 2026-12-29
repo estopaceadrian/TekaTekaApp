@@ -8,13 +8,14 @@ type UserBadgeStripProps = {
 
 export function UserBadgeStrip({ badges, compact = false }: UserBadgeStripProps) {
   if (badges.length === 0) return null
+  const shown = compact ? badges.slice(0, 3) : badges
 
   return (
     <ul
       className={compact ? 'user-badges user-badges-compact' : 'user-badges'}
       aria-label={`${badges.length} badges`}
     >
-      {badges.map((badge) => (
+      {shown.map((badge) => (
         <li key={badge.id}>
           <span
             className="user-badge"

@@ -1,4 +1,5 @@
 import { BadgeMark } from './BadgeMark'
+import { nextLockedBadge } from './nextBadge'
 import type { BadgeProgress, RewardsView } from './types'
 
 type RewardsPanelProps = {
@@ -26,6 +27,8 @@ export function RewardsPanel({
   loading,
   onClose,
 }: RewardsPanelProps) {
+  const next = nextLockedBadge(rewards)
+
   return (
     <div className="login-scrim" role="presentation" onClick={onClose}>
       <div
@@ -49,17 +52,49 @@ export function RewardsPanel({
           </svg>
         </button>
         <h2 id="rewards-dialog-title">Rewards</h2>
-        <p className="rewards-lead">
-          {username}
-          {rewards ? ` · ${rewards.points} pts · ${rewards.earnedCount} of ${rewards.totalCount} badges` : null}
-        </p>
-        <h3 className="rewards-section-title">How to earn</h3>
+        <div className="rewards-scoreboard">
+          <p className="rewards-score">{rewards ? rewards.points : '—'} EXP</p>
+          <p className="rewards-lead">
+            {username}
+            {rewards ? ` · ${rewards.earnedCount} of ${rewards.totalCount} badges` : null}
+          </p>
+        </div>
+        {next ? (
+          <section className="rewards-next" aria-labelledby="rewards-next-title">
+            <BadgeMark id={next.id} earned={false} />
+            <div>
+              <h3 className="rewards-section-title" id="rewards-next-title">
+                Next: {next.label}
+              </h3>
+              <p className="rewards-hint">{next.hint}</p>
+              {next.target != null ? (
+                <span
+                  className="rewards-meter"
+                  role="progressbar"
+                  aria-label={next.progressTitle}
+                  aria-valuemin={0}
+                  aria-valuemax={next.target}
+                  aria-valuenow={next.progress}
+                  aria-valuetext={next.hint}
+                >
+                  <span
+                    style={{
+                      width: `${Math.round((next.progress / next.target) * 100)}%`,
+                    }}
+                  />
+                </span>
+              ) : null}
+            </div>
+          </section>
+        ) : rewards ? (
+          <p className="rewards-status">All badges earned.</p>
+        ) : null}
         <ul className="rewards-earn">
-          <li>Add a pin · +10 pts</li>
-          <li>Add a photo to your pin · +5 pts</li>
-          <li>Confirm someone else’s pin · +2 pts</li>
+          <li>+10 EXP pin</li>
+          <li>+5 EXP photo</li>
+          <li>+2 EXP confirm</li>
         </ul>
-        {loading ? <p className="rewards-status">Loading badges…</p> : null}
+        {loading && !rewards ? <p className="rewards-status">Loading badges…</p> : null}
         {error ? <p className="form-error">{error}</p> : null}
         {rewards
           ? groupBadges(rewards.badges).map((group) => (
@@ -71,34 +106,28 @@ export function RewardsPanel({
                   {group.badges.map((badge) => (
                     <li
                       key={badge.id}
-                      className={badge.earned ? 'rewards-row is-earned' : 'rewards-row'}
+                      className={badge.earned ? 'rewards-tile is-earned' : 'rewards-tile'}
                     >
                       <BadgeMark id={badge.id} earned={badge.earned} />
-                      <div className="rewards-copy">
-                        <p className="rewards-name">{badge.label}</p>
-                        <p className="rewards-detail">{badge.detail}</p>
-                        {badge.target != null ? (
-                          <div className="rewards-progress">
-                            <p className="rewards-progress-title">{badge.progressTitle}</p>
-                            <p className="rewards-hint">{badge.hint}</p>
-                            <span
-                              className="rewards-meter"
-                              role="progressbar"
-                              aria-label={badge.progressTitle}
-                              aria-valuemin={0}
-                              aria-valuemax={badge.target}
-                              aria-valuenow={badge.progress}
-                              aria-valuetext={badge.hint}
-                            >
-                              <span
-                                style={{
-                                  width: `${Math.round((badge.progress / badge.target) * 100)}%`,
-                                }}
-                              />
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
+                      <p className="rewards-name">{badge.label}</p>
+                      <p className="rewards-detail">{badge.earned ? 'Earned' : badge.hint}</p>
+                      {badge.target != null && !badge.earned ? (
+                        <span
+                          className="rewards-meter"
+                          role="progressbar"
+                          aria-label={badge.progressTitle}
+                          aria-valuemin={0}
+                          aria-valuemax={badge.target}
+                          aria-valuenow={badge.progress}
+                          aria-valuetext={badge.hint}
+                        >
+                          <span
+                            style={{
+                              width: `${Math.round((badge.progress / badge.target) * 100)}%`,
+                            }}
+                          />
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

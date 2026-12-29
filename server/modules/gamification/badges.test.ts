@@ -1,69 +1,48 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, it } from 'node:test'
-import { badgesForStats } from '../../../shared/gamification/badges.ts'
+import { BADGE_CATALOG, badgesForStats } from '../../../shared/gamification/badges.ts'
 import { migrate } from '../../core/db.ts'
 import { createGamificationService } from './service.ts'
 
 describe('badgesForStats', () => {
-  it('unlocks milestones from counts', () => {
-    const ids = badgesForStats({
-      pins: 5,
-      pinsWithPhoto: 0,
-      confirms: 1,
-      isWeekLeader: false,
-    }).map((badge) => badge.id)
-    assert.ok(ids.includes('map_contributor'))
-    assert.ok(ids.includes('first_confirm'))
+  it('lists 20 EXP badges', () => {
+    assert.equal(BADGE_CATALOG.length, 20)
+  })
+
+  it('unlocks badges from EXP thresholds', () => {
+    const ids = badgesForStats({ exp: 25 }).map((badge) => badge.id)
+    assert.deepEqual(ids, ['pathfinder', 'street_scout'])
+    assert.equal(badgesForStats({ exp: 9 }).length, 0)
+    assert.equal(badgesForStats({ exp: 1000 }).length, 20)
   })
 })
 
 describe('badgesForUser', () => {
-  it('returns week leader when user tops the board', () => {
+  it('persists EXP badges from the user score', () => {
     const database = new DatabaseSync(':memory:')
     migrate(database)
     database.prepare(`
       INSERT INTO users (id, username, password_hash, is_admin, points)
-      VALUES ('u1', 'leader', 'x', 0, 0)
+      VALUES ('u1', 'scout', 'x', 0, 40)
     `).run()
-    const now = new Date('2025-12-30T01:00:00.000Z')
-    database.prepare(`
-      INSERT INTO pins (id, title, details, lat, lng, created_at, category, comments_closed, hidden, author_id)
-      VALUES ('p1', 'Spot', 'Note', 14, 121, ?, 'other', 0, 0, 'u1')
-    `).run(now.toISOString())
 
     const service = createGamificationService(database)
-    const badges = service.badgesForUser('u1', 'leader', now)
-    assert.ok(badges.some((badge) => badge.id === 'week_leader'))
-  })
+    const badges = service.badgesForUser('u1', 'scout')
+    assert.deepEqual(
+      badges.map((badge) => badge.id),
+      ['pathfinder', 'street_scout', 'barangay_walker'],
+    )
 
-  it('keeps a persisted week leader badge after the lead changes', () => {
-    const database = new DatabaseSync(':memory:')
-    migrate(database)
-    database.prepare(`
-      INSERT INTO users (id, username, password_hash, is_admin, points)
-      VALUES ('u1', 'leader', 'x', 0, 0), ('u2', 'later', 'x', 0, 0)
-    `).run()
-    const now = new Date('2025-12-30T01:00:00.000Z')
-    database.prepare(`
-      INSERT INTO pins (id, title, details, lat, lng, created_at, category, comments_closed, hidden, author_id)
-      VALUES ('p1', 'Spot', 'Note', 14, 121, ?, 'other', 0, 0, 'u1')
-    `).run(now.toISOString())
+    database.prepare(`UPDATE users SET points = 10 WHERE id = 'u1'`).run()
+    const kept = service.badgesForUser('u1', 'scout')
+    assert.equal(kept.length, 3)
 
-    const service = createGamificationService(database)
-    service.syncBadges('u1', 'leader', now)
-    database.prepare(`
-      INSERT INTO pins (id, title, details, lat, lng, created_at, category, comments_closed, hidden, author_id)
-      VALUES ('p2', 'Two', 'Note', 14.01, 121, ?, 'other', 0, 0, 'u2'),
-             ('p3', 'Three', 'Note', 14.02, 121, ?, 'other', 0, 0, 'u2')
-    `).run(now.toISOString(), now.toISOString())
-
-    const badges = service.badgesForUser('u1', 'leader', now)
-    assert.ok(badges.some((badge) => badge.id === 'week_leader'))
-    const rewards = service.rewardsForUser('u1', 'leader', 10, now)
-    assert.equal(rewards.badges.find((badge) => badge.id === 'first_pin')?.earned, true)
-    assert.equal(rewards.badges.find((badge) => badge.id === 'trusted_reporter')?.earned, false)
-    assert.equal(rewards.badges.find((badge) => badge.id === 'first_pin')?.progressTitle, 'Pins added')
-    assert.equal(rewards.badges.find((badge) => badge.id === 'first_confirm')?.group, 'Confirming pins')
+    const rewards = service.rewardsForUser('u1', 'scout', 10)
+    assert.equal(rewards.totalCount, 20)
+    assert.equal(rewards.badges.find((badge) => badge.id === 'pathfinder')?.earned, true)
+    assert.equal(rewards.badges.find((badge) => badge.id === 'local_guide')?.earned, false)
+    assert.equal(rewards.badges.find((badge) => badge.id === 'local_guide')?.hint, '10 of 60 EXP')
+    assert.equal(rewards.badges.find((badge) => badge.id === 'pathfinder')?.group, 'Trail')
   })
 })

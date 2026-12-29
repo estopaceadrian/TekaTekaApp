@@ -1,4 +1,4 @@
-import type { CreatedPin, NewPin, SharedPin } from './types'
+import type { CreatedPin, NewPin, PinChangelogEntry, SharedPin } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -45,6 +45,23 @@ export async function fetchPins(area: {
   return pins.map(withApiBase)
 }
 
+export async function fetchPinChangelog(area: {
+  lat: number
+  lng: number
+  radiusKm: number
+}): Promise<PinChangelogEntry[]> {
+  const params = new URLSearchParams({
+    lat: String(area.lat),
+    lng: String(area.lng),
+    radiusKm: String(area.radiusKm),
+  })
+  const response = await send(`/api/pin-changelog?${params}`)
+  if (!response.ok) {
+    throw new Error('Could not load the changelog.')
+  }
+  return (await response.json()) as PinChangelogEntry[]
+}
+
 export async function createPin(input: NewPin): Promise<CreatedPin> {
   const response = await send('/api/pins', {
     method: 'POST',
@@ -60,18 +77,37 @@ export async function createPin(input: NewPin): Promise<CreatedPin> {
 export async function uploadPinImage(
   pinId: string,
   image: File,
-  uploadToken: string,
-): Promise<SharedPin> {
+  uploadToken?: string,
+): Promise<SharedPin & { points?: number; pointsEarned?: number }> {
+  const headers: Record<string, string> = {
+    'Content-Type': image.type || 'application/octet-stream',
+  }
+  if (uploadToken) headers['X-Pin-Upload-Token'] = uploadToken
   const response = await send(`/api/pins/${pinId}/image`, {
     method: 'POST',
-    headers: {
-      'Content-Type': image.type || 'application/octet-stream',
-      'X-Pin-Upload-Token': uploadToken,
-    },
+    headers,
     body: image,
   })
   if (!response.ok) {
     throw new Error(await readError(response, 'Could not save the pin image.'))
+  }
+  return withApiBase(
+    (await response.json()) as SharedPin & { points?: number; pointsEarned?: number },
+  )
+}
+
+export async function updatePinDetails(
+  pinId: string,
+  details: string,
+  coords: { lat: number; lng: number },
+): Promise<SharedPin> {
+  const response = await send(`/api/pins/${pinId}/details`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ details, lat: coords.lat, lng: coords.lng }),
+  })
+  if (!response.ok) {
+    throw new Error(await readError(response, 'Could not update the pin.'))
   }
   return withApiBase((await response.json()) as SharedPin)
 }

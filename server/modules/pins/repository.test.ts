@@ -28,6 +28,7 @@ describe('pins repository', () => {
 
     const { uploadToken, ...pin } = created
     assert.equal(created.title, 'Public market')
+    assert.equal(created.score, 3)
     assert.equal(typeof uploadToken, 'string')
     assert.deepEqual(repository.getById(created.id), pin)
   })

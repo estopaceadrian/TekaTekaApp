@@ -37,6 +37,9 @@ export async function handleSocialRequest(
     if (req.method === 'GET' && scope === 'pins' && kind === 'confirmations') {
       return sendJson(res, 200, social.confirmations(id, user?.id ?? null))
     }
+    if (req.method === 'GET' && scope === 'pins' && kind === 'votes') {
+      return sendJson(res, 200, social.votes(id, user?.id ?? null))
+    }
     if (req.method === 'GET' && scope === 'comments' && kind === 'reactions') {
       return sendJson(res, 200, social.reactions('comment', id, user?.id ?? null))
     }
@@ -62,7 +65,13 @@ export async function handleSocialRequest(
       return sendJson(res, 200, social.react('pin', id, actor.id, text(input.emoji)))
     }
     if (scope === 'pins' && kind === 'confirmations') {
-      return sendJson(res, 200, social.confirm(id, actor.id))
+      const lat = typeof input.lat === 'number' ? input.lat : Number(input.lat)
+      const lng = typeof input.lng === 'number' ? input.lng : Number(input.lng)
+      return sendJson(res, 200, social.confirm(id, actor.id, { lat, lng }))
+    }
+    if (scope === 'pins' && kind === 'votes') {
+      const value = typeof input.value === 'number' ? input.value : Number(input.value)
+      return sendJson(res, 200, social.vote(id, actor.id, value))
     }
     if (scope === 'pins' && kind === 'report') {
       return sendJson(res, 200, social.report(actor.id, { pinId: id, reason: text(input.reason) }))

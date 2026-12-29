@@ -6,7 +6,9 @@ import { requestPath, sendJson } from './core/http.ts'
 import { handleAuthRequest } from './modules/auth/index.ts'
 import { handleAdminRequest } from './modules/admin/routes.ts'
 import { handlePinImageRead, handlePinImageUpload } from './modules/images/index.ts'
-import { handlePinsRequest } from './modules/pins/index.ts'
+import { handlePinsRequest, pinsService } from './modules/pins/index.ts'
+import { handlePinDetailsUpdate } from './modules/pins/update.ts'
+import { parseAreaQuery } from './core/geo.ts'
 import {
   handleLeaderboardRequest,
   handleRewardsRequest,
@@ -78,6 +80,20 @@ const server = createServer((req, res) => {
     return
   }
 
+  if (url === '/api/pin-changelog') {
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Use GET for the pin changelog.' })
+      return
+    }
+    const area = parseAreaQuery(req.url ?? '/')
+    if (typeof area === 'string') {
+      sendJson(res, 400, { error: area })
+      return
+    }
+    sendJson(res, 200, pinsService.listChangelog(area))
+    return
+  }
+
   if (url === '/api/pins') {
     void handlePinsRequest(req, res).catch(() => {
       if (!res.headersSent) {
@@ -105,13 +121,23 @@ const server = createServer((req, res) => {
     return
   }
 
-  if (/^\/api\/pins\/[0-9a-f-]{36}\/(comments|reactions|confirmations|report)$/.test(url)) {
+  if (/^\/api\/pins\/[0-9a-f-]{36}\/(comments|reactions|confirmations|report|votes)$/.test(url)) {
     void handleSocialRequest(req, res, url)
     return
   }
 
   if (/^\/api\/comments\/[0-9a-f-]{36}\/(reactions|report)$/.test(url)) {
     void handleSocialRequest(req, res, url)
+    return
+  }
+
+  const pinUpdate = url.match(/^\/api\/pins\/([0-9a-f-]{36})\/details$/)
+  if (pinUpdate) {
+    void handlePinDetailsUpdate(req, res, pinUpdate[1]).catch(() => {
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: 'Could not update the pin.' })
+      }
+    })
     return
   }
 

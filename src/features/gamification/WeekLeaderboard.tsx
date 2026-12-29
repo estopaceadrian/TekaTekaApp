@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { LeaderboardView } from './types'
 
 type WeekLeaderboardProps = {
@@ -8,26 +7,27 @@ type WeekLeaderboardProps = {
 }
 
 export function WeekLeaderboard({ board, error, highlightUsername }: WeekLeaderboardProps) {
-  const leader = board?.entries[0]
   const rows = board?.entries.slice(0, 3) ?? []
-  const [open, setOpen] = useState(false)
+  const you = highlightUsername
+    ? board?.entries.find((row) => row.username === highlightUsername)
+    : null
 
   return (
-    <details
-      className="week-leaderboard"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="week-leaderboard-head">
-        <span className="week-leaderboard-title">This week</span>
-        <span className="week-leaderboard-meta">
-          {leader
-            ? `${leader.username} leads · resets Tue 6 AM`
-            : 'Add or confirm a pin to score this week'}
-        </span>
-      </summary>
+    <section className="week-leaderboard" aria-labelledby="week-leaderboard-title">
+      <header className="week-leaderboard-head">
+        <h2 className="week-leaderboard-title" id="week-leaderboard-title">
+          This week
+        </h2>
+        <p className="week-leaderboard-meta">
+          {you
+            ? `You are #${you.rank} · ${you.score} EXP · resets Tue 6 AM`
+            : highlightUsername
+              ? 'Add or confirm a pin to enter the board'
+              : 'Log in to score · resets Tue 6 AM'}
+        </p>
+      </header>
       {error ? <p className="week-leaderboard-empty">{error}</p> : null}
-      {!error && board && board.entries.length === 0 ? (
+      {!error && board && board.entries.length === 0 && !highlightUsername ? (
         <p className="week-leaderboard-empty">No scores yet. Add or confirm a pin.</p>
       ) : null}
       {rows.length > 0 ? (
@@ -41,13 +41,13 @@ export function WeekLeaderboard({ board, error, highlightUsername }: WeekLeaderb
                   : 'week-leaderboard-row'
               }
             >
-              <span className="week-leaderboard-rank">{row.rank}</span>
+              <span className={`week-leaderboard-rank rank-${row.rank}`}>{row.rank}</span>
               <span className="week-leaderboard-name">{row.username}</span>
-              <span className="week-leaderboard-score">{row.score} pts</span>
+              <span className="week-leaderboard-score">{row.score} EXP</span>
             </li>
           ))}
         </ol>
       ) : null}
-    </details>
+    </section>
   )
 }

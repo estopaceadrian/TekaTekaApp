@@ -1,8 +1,10 @@
 import type { PublicUser } from '../features/auth/types'
-import { UserBadgeStrip } from '../features/gamification'
+import { PlayerHud } from '../features/gamification'
+import type { RewardsView } from '../features/gamification/types'
 
 type AppHeaderProps = {
   user?: PublicUser | null
+  rewards?: RewardsView | null
   onOpenLogin?: () => void
   onLogout?: () => void
   onOpenRewards?: () => void
@@ -10,6 +12,7 @@ type AppHeaderProps = {
 
 export function AppHeader({
   user = null,
+  rewards = null,
   onOpenLogin,
   onLogout,
   onOpenRewards,
@@ -32,20 +35,11 @@ export function AppHeader({
         <div className="topbar-actions">
           {user ? (
             <>
-              <button
-                type="button"
-                className="user-profile-chip"
-                onClick={onOpenRewards}
-                aria-label={`Open rewards for ${user.username}`}
-              >
-                <span className="user-chip">
-                  {user.username}
-                  <span className="user-points" aria-label={`${user.points} points`}>
-                    {user.points} pts
-                  </span>
-                </span>
-                <UserBadgeStrip badges={user.badges ?? []} compact />
-              </button>
+              <PlayerHud
+                user={user}
+                rewards={rewards}
+                onOpenRewards={onOpenRewards ?? (() => undefined)}
+              />
               <button type="button" className="secondary-button" onClick={onLogout}>
                 Log out
               </button>

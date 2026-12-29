@@ -3,6 +3,7 @@ import {
   badgeById,
   badgesForStats,
   catalogForStats,
+  sortBadges,
   type BadgeProgress,
   type UserBadge,
 } from '../../../shared/gamification/badges.ts'
@@ -41,18 +42,12 @@ export type RewardsView = {
 export function createGamificationService(database: DatabaseSync) {
   const repo = createGamificationRepository(database)
 
-  function statsFor(userId: string, username: string, now: Date) {
-    const activity = repo.userActivity(userId)
-    const { bucket, startIso, endIso } = manilaWeekWindow(now)
-    const leader = repo.topContributors(bucket, startIso, endIso, 1)[0]
-    return {
-      ...activity,
-      isWeekLeader: leader?.username === username,
-    }
+  function statsFor(userId: string) {
+    return { exp: repo.pointsFor(userId) }
   }
 
-  function persistEarned(userId: string, username: string, now = new Date()) {
-    const stats = statsFor(userId, username, now)
+  function persistEarned(userId: string, now = new Date()) {
+    const stats = statsFor(userId)
     const earnedAt = now.toISOString()
     for (const badge of badgesForStats(stats)) {
       repo.persistBadge(userId, badge.id, earnedAt)
@@ -65,12 +60,14 @@ export function createGamificationService(database: DatabaseSync) {
       return repo.awardPoints(userId, delta)
     },
 
-    syncBadges(userId: string, username: string, now = new Date()): UserBadge[] {
-      persistEarned(userId, username, now)
-      return repo
-        .listBadges(userId)
-        .map((row) => badgeById(row.badgeId))
-        .filter((badge): badge is UserBadge => badge != null)
+    syncBadges(userId: string, _username: string, now = new Date()): UserBadge[] {
+      persistEarned(userId, now)
+      return sortBadges(
+        repo
+          .listBadges(userId)
+          .map((row) => badgeById(row.badgeId))
+          .filter((badge): badge is UserBadge => badge != null),
+      )
     },
 
     badgesForUser(userId: string, username: string, now = new Date()): UserBadge[] {
@@ -79,11 +76,11 @@ export function createGamificationService(database: DatabaseSync) {
 
     rewardsForUser(
       userId: string,
-      username: string,
+      _username: string,
       points: number,
       now = new Date(),
     ): RewardsView {
-      const stats = persistEarned(userId, username, now)
+      const stats = persistEarned(userId, now)
       const persisted = new Set(repo.listBadges(userId).map((row) => row.badgeId))
       const badges = catalogForStats(stats, persisted)
       return {

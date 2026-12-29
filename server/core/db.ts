@@ -45,6 +45,9 @@ export function migrate(db: DatabaseSync) {
   if (!columns.some((column) => column.name === 'hidden')) {
     db.exec(`ALTER TABLE pins ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`)
   }
+  if (!columns.some((column) => column.name === 'score')) {
+    db.exec(`ALTER TABLE pins ADD COLUMN score INTEGER NOT NULL DEFAULT 3`)
+  }
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -112,13 +115,33 @@ export function migrate(db: DatabaseSync) {
       earned_at TEXT NOT NULL,
       PRIMARY KEY (user_id, badge_id)
     );
+    CREATE TABLE IF NOT EXISTS pin_votes (
+      pin_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      value INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (pin_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS pin_changelog (
+      id TEXT PRIMARY KEY,
+      pin_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `)
 
   db.exec(`CREATE INDEX IF NOT EXISTS pins_lat_lng ON pins(lat, lng)`)
+  db.exec(`CREATE INDEX IF NOT EXISTS pins_hidden_lat_lng ON pins(hidden, lat, lng)`)
   db.exec(`CREATE INDEX IF NOT EXISTS comments_pin_id ON comments(pin_id, created_at, id)`)
   db.exec(
     `CREATE INDEX IF NOT EXISTS pin_confirmations_pin_week ON pin_confirmations(pin_id, week_bucket)`,
   )
+  db.exec(`CREATE INDEX IF NOT EXISTS pin_changelog_lat_lng ON pin_changelog(lat, lng)`)
+  db.exec(`CREATE INDEX IF NOT EXISTS pin_votes_pin_id ON pin_votes(pin_id)`)
+  db.exec(`CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions(user_id)`)
 }
 
 export const db = openDatabase()

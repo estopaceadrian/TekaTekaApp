@@ -10,9 +10,14 @@ export function createGamificationRepository(database: DatabaseSync) {
     VALUES (?, ?, ?, ?)
   `)
   const confirmCount = database.prepare(`
-    SELECT COUNT(*) AS count, MAX(created_at) AS lastAt
+    SELECT COUNT(*) AS count
     FROM pin_confirmations
     WHERE pin_id = ? AND week_bucket = ?
+  `)
+  const lastConfirm = database.prepare(`
+    SELECT MAX(created_at) AS lastAt
+    FROM pin_confirmations
+    WHERE pin_id = ?
   `)
   const myConfirm = database.prepare(`
     SELECT 1 AS ok
@@ -73,6 +78,10 @@ export function createGamificationRepository(database: DatabaseSync) {
   return {
     awardPoints(userId: string, delta: number): number {
       addPoints.run(delta, userId)
+      return this.pointsFor(userId)
+    },
+
+    pointsFor(userId: string): number {
       const row = pointsFor.get(userId) as { points: number } | undefined
       return row?.points ?? 0
     },
@@ -82,15 +91,13 @@ export function createGamificationRepository(database: DatabaseSync) {
     },
 
     confirmationStats(pinId: string, weekBucket: string, userId: string | null) {
-      const row = confirmCount.get(pinId, weekBucket) as {
-        count: number
-        lastAt: string | null
-      }
+      const row = confirmCount.get(pinId, weekBucket) as { count: number }
+      const last = lastConfirm.get(pinId) as { lastAt: string | null }
       const mine =
         userId != null && myConfirm.get(pinId, userId, weekBucket) != null
       return {
         count: row.count,
-        lastAt: row.lastAt,
+        lastAt: last.lastAt,
         mine,
       }
     },

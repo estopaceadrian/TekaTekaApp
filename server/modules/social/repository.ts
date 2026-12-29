@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 export function createSocialRepository(database: DatabaseSync) {
   const pinMeta = database.prepare(`
-    SELECT comments_closed AS commentsClosed, author_id AS authorId
+    SELECT comments_closed AS commentsClosed, author_id AS authorId, lat, lng
     FROM pins
     WHERE id = ? AND hidden = 0
   `)
@@ -47,6 +47,24 @@ export function createSocialRepository(database: DatabaseSync) {
     VALUES (?, ?, ?, ?, ?, ?, 'open')
   `)
   const hideComment = database.prepare(`UPDATE comments SET hidden = 1 WHERE id = ?`)
+  const voteFor = database.prepare(`
+    SELECT value FROM pin_votes WHERE pin_id = ? AND user_id = ?
+  `)
+  const setVote = database.prepare(`
+    INSERT INTO pin_votes (pin_id, user_id, value, created_at)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(pin_id, user_id) DO UPDATE SET value = excluded.value, created_at = excluded.created_at
+  `)
+  const clearVote = database.prepare(`
+    DELETE FROM pin_votes WHERE pin_id = ? AND user_id = ?
+  `)
+  const voteStats = database.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN value = 1 THEN 1 ELSE 0 END), 0) AS up,
+      COALESCE(SUM(CASE WHEN value = -1 THEN 1 ELSE 0 END), 0) AS down
+    FROM pin_votes
+    WHERE pin_id = ?
+  `)
 
   return {
     pinOpen(pinId: string): boolean {
@@ -55,7 +73,9 @@ export function createSocialRepository(database: DatabaseSync) {
     },
 
     pinForConfirm(pinId: string) {
-      return pinMeta.get(pinId) as { commentsClosed: number; authorId: string | null } | undefined
+      return pinMeta.get(pinId) as
+        | { commentsClosed: number; authorId: string | null; lat: number; lng: number }
+        | undefined
     },
 
     addComment(
@@ -119,6 +139,30 @@ export function createSocialRepository(database: DatabaseSync) {
 
     hideComment(id: string) {
       hideComment.run(id)
+    },
+
+    voteFor(pinId: string, userId: string) {
+      const row = voteFor.get(pinId, userId) as { value: number } | undefined
+      return row?.value ?? null
+    },
+
+    setVote(pinId: string, userId: string, value: number, createdAt: string) {
+      setVote.run(pinId, userId, value, createdAt)
+    },
+
+    clearVote(pinId: string, userId: string) {
+      clearVote.run(pinId, userId)
+    },
+
+    voteStats(pinId: string, userId: string | null) {
+      const row = voteStats.get(pinId) as { up: number; down: number }
+      return {
+        up: Number(row.up),
+        down: Number(row.down),
+        mine: userId
+          ? ((voteFor.get(pinId, userId) as { value: number } | undefined)?.value ?? 0)
+          : 0,
+      }
     },
   }
 }

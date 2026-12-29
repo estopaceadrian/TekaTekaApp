@@ -203,7 +203,15 @@ export function PinForm({
         className="primary-button"
         disabled={saving || Boolean(duplicatePin)}
       >
-        {saving ? 'Saving…' : pendingPin ? 'Retry photo' : 'Save pin'}
+        {saving
+          ? 'Saving…'
+          : pendingPin
+            ? image
+              ? 'Retry photo · +5 EXP'
+              : 'Retry photo'
+            : image
+              ? 'Save pin · +15 EXP'
+              : 'Save pin · +10 EXP'}
       </button>
     </form>
   )

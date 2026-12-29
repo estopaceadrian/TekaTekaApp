@@ -19,6 +19,8 @@ const nightA: SharedPin = {
   imageUrl: null,
   authorUsername: null,
   commentsClosed: false,
+  authorId: null,
+  score: 3,
 }
 
 const nightB: SharedPin = {

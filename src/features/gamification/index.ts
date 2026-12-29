@@ -1,4 +1,5 @@
 export { BadgeUnlock } from './BadgeUnlock'
+export { PlayerHud } from './PlayerHud'
 export { RewardsPanel } from './RewardsPanel'
 export { newBadgeLabels, newBadges } from './badgeDiff'
 export { UserBadgeStrip } from './UserBadgeStrip'

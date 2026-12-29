@@ -1,15 +1,24 @@
 import { distanceKm, formatDistance, type Coordinates } from '../location'
 import type { PublicUser } from '../auth/types'
-import type { CommentView, PinConfirmStats, ReactionCount, ReactionEmoji } from '../social/types'
+import type {
+  CommentView,
+  PinConfirmStats,
+  PinVoteStats,
+  ReactionCount,
+  ReactionEmoji,
+} from '../social/types'
 import { useState } from 'react'
 import { CommentThread } from './CommentThread'
 import { PinConfirmBar } from './PinConfirmBar'
+import { PinVoteBar } from './PinVoteBar'
 import { ReactionBar } from './ReactionBar'
 import { ReportForm } from './ReportForm'
 import { formatPinCategory } from './categoryLabels'
 import { formatPinWhen } from './format'
 import { PinPhoto } from './PinPhoto'
 import type { SharedPin } from './types'
+
+const NEARBY_CONFIRM_KM = 0.2
 
 type PostCardProps = {
   pin: SharedPin
@@ -31,6 +40,12 @@ type PostCardProps = {
   confirmBusy: boolean
   confirmToast: string | null
   onConfirmPin: () => Promise<void>
+  votes: PinVoteStats | null
+  voteBusy: boolean
+  voteError: string | null
+  onVotePin: (value: 1 | -1) => Promise<void>
+  onUpdateDetails: (details: string) => Promise<void>
+  onAddPhoto: (image: File) => Promise<void>
   onLogin: () => void
 }
 
@@ -54,9 +69,23 @@ export function PostCard({
   confirmBusy,
   confirmToast,
   onConfirmPin,
+  votes,
+  voteBusy,
+  voteError,
+  onVotePin,
+  onUpdateDetails,
+  onAddPhoto,
   onLogin,
 }: PostCardProps) {
   const [reporting, setReporting] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [draftDetails, setDraftDetails] = useState(pin.details)
+  const [changeError, setChangeError] = useState<string | null>(null)
+  const [changeBusy, setChangeBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const isAuthor = user != null && pin.authorId != null && user.id === pin.authorId
+  const nearby = origin != null && distanceKm(origin, pin) <= NEARBY_CONFIRM_KM
 
   return (
     <article className="map-pin-card post-card" aria-label={pin.title}>
@@ -86,20 +115,107 @@ export function PostCard({
           src={pin.imageUrl}
           alt={`Photo of ${pin.title}`}
         />
+      ) : isAuthor ? (
+        <label className="pin-photo-later">
+          Add photo · +5 EXP
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={photoBusy}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (!file) return
+              setPhotoBusy(true)
+              setPhotoError(null)
+              void onAddPhoto(file)
+                .catch((error: unknown) => {
+                  setPhotoError(error instanceof Error ? error.message : 'Could not save the photo.')
+                })
+                .finally(() => setPhotoBusy(false))
+            }}
+          />
+          <span className="pin-hint">Photo of this place. No faces, no plates, no screenshots.</span>
+        </label>
       ) : null}
-      <p className="map-pin-card-details">{pin.details}</p>
+      {photoError ? <p className="form-error">{photoError}</p> : null}
+      {changing ? (
+        <form
+          className="pin-change-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const details = draftDetails.trim()
+            if (!details) {
+              setChangeError('Add details for the pin.')
+              return
+            }
+            setChangeBusy(true)
+            setChangeError(null)
+            void onUpdateDetails(details)
+              .then(() => setChanging(false))
+              .catch((error: unknown) => {
+                setChangeError(error instanceof Error ? error.message : 'Could not update the pin.')
+              })
+              .finally(() => setChangeBusy(false))
+          }}
+        >
+          <label>
+            Details
+            <textarea
+              value={draftDetails}
+              maxLength={500}
+              rows={3}
+              onChange={(event) => setDraftDetails(event.target.value)}
+            />
+          </label>
+          {changeError ? <p className="form-error">{changeError}</p> : null}
+          <div className="pin-change-actions">
+            <button type="submit" className="primary-button" disabled={changeBusy}>
+              {changeBusy ? 'Saving…' : 'Save details'}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setChanging(false)
+                setDraftDetails(pin.details)
+                setChangeError(null)
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="map-pin-card-details">{pin.details}</p>
+      )}
       <p className="map-pin-card-meta">
         {pin.authorUsername ? `${pin.authorUsername} · ` : null}
         {origin ? `${formatDistance(distanceKm(origin, pin))} · ` : null}
         {formatPinWhen(pin.createdAt)}
       </p>
+      <PinVoteBar
+        authorId={pin.authorId}
+        user={user}
+        stats={votes ?? { score: pin.score, up: 0, down: 0, mine: 0 }}
+        busy={voteBusy}
+        error={voteError}
+        onVote={(value) => void onVotePin(value)}
+        onLogin={onLogin}
+      />
       <PinConfirmBar
         authorId={pin.authorId}
         user={user}
         stats={confirmations}
         busy={confirmBusy}
         toast={confirmToast}
+        nearby={nearby}
+        changing={changing}
         onConfirm={() => void onConfirmPin()}
+        onChanged={() => {
+          setDraftDetails(pin.details)
+          setChanging(true)
+        }}
         onLogin={onLogin}
       />
       <div className="post-card-social">

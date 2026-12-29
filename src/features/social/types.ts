@@ -22,3 +22,14 @@ export type PinConfirmStats = {
   lastAt: string | null
   mine: boolean
 }
+
+export type PinVoteStats = {
+  score: number
+  up: number
+  down: number
+  mine: number
+}
+
+export type PinVoteResult = PinVoteStats & {
+  removed: boolean
+}
