@@ -1,3 +1,4 @@
+import { apiFetch, newRequestKey } from '../../lib/http'
 import type { CreatedPin, NewPin, PinChangelogEntry, SharedPin } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
@@ -14,12 +15,8 @@ async function readError(response: Response, fallback: string): Promise<string> 
   }
 }
 
-async function send(path: string, init?: RequestInit): Promise<Response> {
-  try {
-    return await fetch(`${API_BASE}${path}`, { credentials: 'include', ...init })
-  } catch {
-    throw new Error('Could not reach the pins API. Start it with npm run dev.')
-  }
+async function send(path: string, init?: Parameters<typeof apiFetch>[1]): Promise<Response> {
+  return apiFetch(path, init)
 }
 
 function withApiBase<T extends SharedPin>(pin: T): T {
@@ -65,6 +62,7 @@ export async function fetchPinChangelog(area: {
 export async function createPin(input: NewPin): Promise<CreatedPin> {
   const response = await send('/api/pins', {
     method: 'POST',
+    idempotencyKey: newRequestKey(),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
@@ -85,6 +83,7 @@ export async function uploadPinImage(
   if (uploadToken) headers['X-Pin-Upload-Token'] = uploadToken
   const response = await send(`/api/pins/${pinId}/image`, {
     method: 'POST',
+    idempotencyKey: newRequestKey(),
     headers,
     body: image,
   })
@@ -103,6 +102,7 @@ export async function updatePinDetails(
 ): Promise<SharedPin> {
   const response = await send(`/api/pins/${pinId}/details`, {
     method: 'POST',
+    idempotencyKey: newRequestKey(),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ details, lat: coords.lat, lng: coords.lng }),
   })

@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { AppHeader } from './components/AppHeader'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { AppHeader, type AppSection } from './components/AppHeader'
 import type { PhPlace } from './data/phPlaces'
-import { LoginForm, useAuth } from './features/auth'
+import { Landing, LoginForm, useAuth, type LoginReason } from './features/auth'
 import {
   distanceKm,
   LocationGate,
@@ -15,10 +15,13 @@ import {
   fetchRewards,
   newBadges,
   RewardsPanel,
+  WeekPage,
 } from './features/gamification'
-import type { RewardsView, UserBadge } from './features/gamification/types'
+import type { RewardsView, UserBadge } from './features/gamification'
 import { PostCard, updatePinDetails, uploadPinImage, usePins, type NewPin } from './features/pins'
-import { usePinSocial } from './features/social/usePinSocial'
+import { usePinSocial } from './features/social'
+import { NEARBY_CONFIRM_KM } from '../shared/config.ts'
+import { captureClientError, identifyUser, track } from './features/analytics'
 import './App.css'
 
 const PhBasemap = lazy(() => import('./features/map'))
@@ -44,16 +47,19 @@ function App() {
   /** Existing pin to peek at on the map while add-pin mode stays active. */
   const [referencePinId, setReferencePinId] = useState<string | null>(null)
   const [showLogin, setShowLogin] = useState(false)
+  const [loginReason, setLoginReason] = useState<LoginReason>(null)
   const [panelExpanded, setPanelExpanded] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 860,
   )
   const [saveFlash, setSaveFlash] = useState<string | null>(null)
-  const [showRewards, setShowRewards] = useState(false)
+  const [section, setSection] = useState<AppSection>('map')
   const [rewards, setRewards] = useState<RewardsView | null>(null)
   const [rewardsError, setRewardsError] = useState<string | null>(null)
   const [rewardsLoading, setRewardsLoading] = useState(false)
   const [unlockedBadges, setUnlockedBadges] = useState<UserBadge[]>([])
   const [nearbyDismissed, setNearbyDismissed] = useState(false)
+  const [showConfirmQuestion, setShowConfirmQuestion] = useState(false)
+  const trackedArea = useRef(false)
 
   const selectedPin = pins.find((pin) => pin.id === selectedPinId) ?? null
   const referencePin = pins.find((pin) => pin.id === referencePinId) ?? null
@@ -68,6 +74,50 @@ function App() {
     const timer = window.setTimeout(() => setSaveFlash(null), 3500)
     return () => window.clearTimeout(timer)
   }, [saveFlash])
+
+  useEffect(() => {
+    function onError(event: ErrorEvent) {
+      captureClientError(event.message || 'The map hit an error.')
+    }
+    function onRejection(event: PromiseRejectionEvent) {
+      const message =
+        event.reason instanceof Error ? event.reason.message : 'The map hit an error.'
+      captureClientError(message)
+    }
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+    return () => {
+      window.removeEventListener('error', onError)
+      window.removeEventListener('unhandledrejection', onRejection)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!auth.user) return
+    if (!location.coords) {
+      track('location_prompt_shown', { status: location.status })
+      if (location.status === 'denied' || location.status === 'unavailable') {
+        track('location_denied', { reason: location.status })
+      }
+      return
+    }
+    if (trackedArea.current) return
+    trackedArea.current = true
+    track('location_granted')
+    track('map_opened')
+  }, [auth.user, location.coords, location.status])
+
+  useEffect(() => {
+    if (!selectedPinId) return
+    const pin = pins.find((item) => item.id === selectedPinId)
+    track('pin_opened', { own_pin: Boolean(pin && pin.authorId === auth.user?.id) })
+    // Track the open, not later pin-list refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPinId])
+
+  useEffect(() => {
+    if (showLogin && !auth.user) track('login_opened')
+  }, [showLogin, auth.user])
 
   const userId = auth.user?.id ?? null
   const userPoints = auth.user?.points ?? null
@@ -94,12 +144,13 @@ function App() {
         setUnlockedBadges([])
         return
       }
-      if (showRewards) {
-        setShowRewards(false)
+      if (section !== 'map') {
+        setSection('map')
         return
       }
       if (showLogin) {
         setShowLogin(false)
+        setLoginReason(null)
         return
       }
       if (addingPin) {
@@ -113,7 +164,7 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [addingPin, clearPendingUpload, selectedPinId, showLogin, showRewards, unlockedBadges.length])
+  }, [addingPin, clearPendingUpload, section, selectedPinId, showLogin, unlockedBadges.length])
 
   function focusPin(id: string) {
     if (addingPin) {
@@ -125,12 +176,36 @@ function App() {
     if (window.innerWidth <= 860) setPanelExpanded(false)
   }
 
+  function openLogin(reason: LoginReason = null) {
+    setLoginReason(reason)
+    setShowLogin(true)
+  }
+
+  function closeLogin() {
+    setShowLogin(false)
+    setLoginReason(null)
+  }
+
+  function beginAddPin() {
+    setAddingPin(true)
+    setSelectedPinId(null)
+    setReferencePinId(null)
+  }
+
   function startAddingPin() {
-    requireAuth(() => {
-      setAddingPin(true)
-      setSelectedPinId(null)
-      setReferencePinId(null)
-    })
+    if (!auth.user) {
+      openLogin('add')
+      return
+    }
+    beginAddPin()
+  }
+
+  function finishLogin() {
+    identifyUser()
+    const resumeAdd = loginReason === 'add'
+    setShowLogin(false)
+    setLoginReason(null)
+    if (resumeAdd) beginAddPin()
   }
 
   function cancelAddingPin() {
@@ -140,24 +215,44 @@ function App() {
     setReferencePinId(null)
   }
 
+  if (auth.loading) {
+    return (
+      <div className="app-shell landing-shell">
+        <main className="landing">
+          <h1>TekaTeka</h1>
+          <p className="landing-lede">Checking your account…</p>
+        </main>
+      </div>
+    )
+  }
+
+  if (!auth.user) {
+    return (
+      <Landing
+        onLogin={async (username, password) => {
+          await auth.login(username, password)
+          identifyUser()
+        }}
+        onRegister={async (username, password) => {
+          await auth.register(username, password)
+          track('signed_up')
+        }}
+      />
+    )
+  }
+
   if (!location.coords) {
     return (
       <LocationGate
         status={location.status}
+        user={auth.user}
         onRequestLocation={location.requestLocation}
+        onLogout={() => void auth.logout()}
       />
     )
   }
 
   const nearest = nearestPlace(location.coords)
-
-  function requireAuth(action: () => void) {
-    if (!auth.user) {
-      setShowLogin(true)
-      return
-    }
-    action()
-  }
 
   async function savePin(input: NewPin, image: File | null) {
     const prior = auth.user
@@ -181,6 +276,7 @@ function App() {
     setDraftPin(null)
     setSelectedPinId(pin.id)
     setSelectedPlace(null)
+    track('pin_saved', { has_photo: Boolean(image) })
   }
 
   async function voteSelectedPin(value: 1 | -1) {
@@ -195,6 +291,7 @@ function App() {
       return
     }
     rememberPin({ ...selectedPin, score: result.score })
+    track('pin_voted', { value })
   }
 
   async function confirmSelectedPin() {
@@ -206,7 +303,34 @@ function App() {
       const unlocked = newBadges(prior.badges, next.badges)
       if (unlocked.length > 0) setUnlockedBadges(unlocked)
     }
-    if (result) await reloadPins()
+    if (result) {
+      await reloadPins()
+      track('pin_confirmed', {
+        nearby:
+          location.coords != null &&
+          selectedPin != null &&
+          distanceKm(location.coords, selectedPin) <= NEARBY_CONFIRM_KM,
+      })
+      try {
+        if (localStorage.getItem('tekateka:confirm-question') !== '1') {
+          setShowConfirmQuestion(true)
+          track('confirm_question_shown')
+        }
+      } catch {
+        setShowConfirmQuestion(true)
+        track('confirm_question_shown')
+      }
+    }
+  }
+
+  function answerConfirmQuestion(answer: 'yes' | 'no' | 'skip') {
+    track('confirm_question_answered', { answer })
+    setShowConfirmQuestion(false)
+    try {
+      localStorage.setItem('tekateka:confirm-question', '1')
+    } catch {
+      // Ignore private-mode write failures.
+    }
   }
 
   async function updateSelectedDetails(details: string) {
@@ -216,6 +340,7 @@ function App() {
     rememberPin({ ...selectedPin, ...updated })
     await reloadPins()
     setSaveFlash('Details updated')
+    track('pin_updated')
   }
 
   async function addPhotoToSelected(image: File) {
@@ -235,7 +360,7 @@ function App() {
   }
 
   async function openRewards() {
-    setShowRewards(true)
+    setSection('rewards')
     setRewardsLoading(true)
     setRewardsError(null)
     try {
@@ -248,6 +373,14 @@ function App() {
     }
   }
 
+  function changeSection(next: AppSection) {
+    if (next === 'rewards') {
+      void openRewards()
+      return
+    }
+    setSection(next)
+  }
+
   return (
     <div className="app-shell">
       {saveFlash ? (
@@ -258,20 +391,15 @@ function App() {
       <AppHeader
         user={auth.user}
         rewards={rewards}
-        onOpenLogin={() => setShowLogin(true)}
-        onLogout={() => void auth.logout()}
+        section={section}
+        onOpenLogin={() => openLogin()}
+        onLogout={() => {
+          setSection('map')
+          void auth.logout()
+        }}
         onOpenRewards={() => void openRewards()}
+        onSectionChange={changeSection}
       />
-
-      {showRewards && auth.user ? (
-        <RewardsPanel
-          username={auth.user.username}
-          rewards={rewards}
-          error={rewardsError}
-          loading={rewardsLoading}
-          onClose={() => setShowRewards(false)}
-        />
-      ) : null}
 
       {unlockedBadges.length > 0 ? (
         <BadgeUnlock badges={unlockedBadges} onClose={() => setUnlockedBadges([])} />
@@ -281,7 +409,7 @@ function App() {
         <div
           className="login-scrim"
           role="presentation"
-          onClick={() => setShowLogin(false)}
+          onClick={closeLogin}
         >
           <div
             className="login-dialog"
@@ -294,7 +422,7 @@ function App() {
               type="button"
               className="icon-button login-dialog-close"
               aria-label="Close"
-              onClick={() => setShowLogin(false)}
+              onClick={closeLogin}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                 <path
@@ -304,19 +432,34 @@ function App() {
               </svg>
             </button>
             <LoginForm
+              reason={loginReason}
               onLogin={async (username, password) => {
                 await auth.login(username, password)
-                setShowLogin(false)
+                finishLogin()
               }}
               onRegister={async (username, password) => {
                 await auth.register(username, password)
-                setShowLogin(false)
+                track('signed_up')
+                finishLogin()
               }}
             />
           </div>
         </div>
       ) : null}
 
+      {section === 'week' && auth.user ? <WeekPage username={auth.user.username} /> : null}
+
+      {section === 'rewards' && auth.user ? (
+        <RewardsPanel
+          username={auth.user.username}
+          rewards={rewards}
+          error={rewardsError}
+          loading={rewardsLoading}
+          page
+        />
+      ) : null}
+
+      {section === 'map' ? (
       <div className="workspace">
         <aside
           className={panelExpanded ? 'side-panel is-expanded' : 'side-panel'}
@@ -383,7 +526,7 @@ function App() {
                   .find(
                     (pin) =>
                       location.coords != null &&
-                      distanceKm(location.coords, pin) <= 0.2,
+                      distanceKm(location.coords, pin) <= NEARBY_CONFIRM_KM,
                   )
                 if (!nearbyPin) return null
                 return (
@@ -440,12 +583,15 @@ function App() {
                 onVotePin={voteSelectedPin}
                 onUpdateDetails={updateSelectedDetails}
                 onAddPhoto={addPhotoToSelected}
-                onLogin={() => setShowLogin(true)}
+                onLogin={(reason) => openLogin(reason ?? null)}
+                confirmQuestion={showConfirmQuestion}
+                onConfirmQuestion={answerConfirmQuestion}
               />
             </div>
           ) : null}
         </section>
       </div>
+      ) : null}
     </div>
   )
 }

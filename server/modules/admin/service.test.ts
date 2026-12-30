@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, it } from 'node:test'
 import { migrate } from '../../core/db.ts'
-import { AuthError, createAuthService } from '../auth/service.ts'
+import { AuthError, createAuthService } from '../auth/index.ts'
 
 function setup() {
   const database = new DatabaseSync(':memory:')

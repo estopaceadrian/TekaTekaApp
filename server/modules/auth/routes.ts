@@ -4,7 +4,7 @@ import { BodyTooLargeError, handleOptions, readTextBody, sendJson } from '../../
 import { allowLogin } from '../../core/rateLimit.ts'
 import { readSessionToken, sessionCookie } from '../../core/session.ts'
 import { db } from '../../core/db.ts'
-import { createGamificationService } from '../gamification/service.ts'
+import { createGamificationService } from '../gamification/index.ts'
 import { AuthError, createAuthService } from './service.ts'
 
 const authService = createAuthService(db)

@@ -26,4 +26,13 @@ describe('allowWrite', () => {
     }
     assert.equal(allowWrite('two'), true)
   })
+
+  it('refills one write after part of the window', () => {
+    const start = 1_000_000
+    for (let index = 0; index < 8; index += 1) {
+      allowWrite('local', start)
+    }
+    assert.equal(allowWrite('local', start), false)
+    assert.equal(allowWrite('local', start + 10 * 60 * 1000 / 8), true)
+  })
 })

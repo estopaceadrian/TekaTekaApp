@@ -1,1 +1,1 @@
-export const PIN_START_SCORE = 3
+export { PIN_START_SCORE } from '../config.ts'

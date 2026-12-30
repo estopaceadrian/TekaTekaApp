@@ -9,10 +9,55 @@ export class BodyTooLargeError extends Error {
   }
 }
 
+const corsByResponse = new WeakMap<
+  ServerResponse,
+  { origin?: string; host?: string }
+>()
+
+function allowedOrigins(): string[] {
+  const extra = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  return [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173',
+    ...extra,
+  ]
+}
+
+function originAllowed(origin: string, host?: string) {
+  if (allowedOrigins().includes(origin)) return true
+  if (!host) return false
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
+export function bindCors(req: IncomingMessage, res: ServerResponse) {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined
+  const host = typeof req.headers.host === 'string' ? req.headers.host : undefined
+  corsByResponse.set(res, { origin, host })
+  allowCors(res)
+}
+
 export function allowCors(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
+  const bound = corsByResponse.get(res)
+  const origin = bound?.origin
+  if (origin && originAllowed(origin, bound?.host)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Credentials', 'true')
+    res.setHeader('Vary', 'Origin')
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Pin-Upload-Token, Cookie')
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, X-Pin-Upload-Token, Cookie, Idempotency-Key',
+  )
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown) {

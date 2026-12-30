@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { AuthError } from '../auth/service.ts'
-import { auth } from '../auth/routes.ts'
+import { AuthError, auth } from '../auth/index.ts'
 import { db } from '../../core/db.ts'
 import { handleOptions, sendJson } from '../../core/http.ts'
 import { readSessionToken } from '../../core/session.ts'

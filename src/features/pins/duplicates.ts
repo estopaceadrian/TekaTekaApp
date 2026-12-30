@@ -1,4 +1,4 @@
-import type { Coordinates } from '../location/places'
+import type { Coordinates } from '../location'
 import {
   cartesianDistanceMeters,
   listNearbyPins as listNearbyPinPoints,

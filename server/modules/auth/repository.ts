@@ -8,6 +8,19 @@ export type UserRow = {
   points: number
 }
 
+function readUser(row: unknown): UserRow | null {
+  if (!row || typeof row !== 'object') return null
+  const user = row as Record<string, unknown>
+  if (typeof user.id !== 'string' || typeof user.username !== 'string') return null
+  return {
+    id: user.id,
+    username: user.username,
+    passwordHash: String(user.passwordHash),
+    isAdmin: user.isAdmin === 1 || user.isAdmin === true,
+    points: Number(user.points) || 0,
+  }
+}
+
 export function createAuthRepository(database: DatabaseSync) {
   const insertUser = database.prepare(`
     INSERT INTO users (id, username, password_hash, is_admin)
@@ -41,31 +54,11 @@ export function createAuthRepository(database: DatabaseSync) {
     },
 
     userByName(username: string): UserRow | null {
-      const row = userByName.get(username)
-      if (!row || typeof row !== 'object') return null
-      const user = row as Record<string, unknown>
-      if (typeof user.id !== 'string' || typeof user.username !== 'string') return null
-      return {
-        id: user.id,
-        username: user.username,
-        passwordHash: String(user.passwordHash),
-        isAdmin: user.isAdmin === 1 || user.isAdmin === true,
-        points: Number(user.points) || 0,
-      }
+      return readUser(userByName.get(username))
     },
 
     userById(id: string): UserRow | null {
-      const row = userById.get(id)
-      if (!row || typeof row !== 'object') return null
-      const user = row as Record<string, unknown>
-      if (typeof user.id !== 'string' || typeof user.username !== 'string') return null
-      return {
-        id: user.id,
-        username: user.username,
-        passwordHash: String(user.passwordHash),
-        isAdmin: user.isAdmin === 1 || user.isAdmin === true,
-        points: Number(user.points) || 0,
-      }
+      return readUser(userById.get(id))
     },
 
     addSession(token: string, userId: string, expiresAt: string) {
@@ -73,17 +66,7 @@ export function createAuthRepository(database: DatabaseSync) {
     },
 
     sessionUser(token: string, now: string): UserRow | null {
-      const row = sessionUser.get(token, now)
-      if (!row || typeof row !== 'object') return null
-      const user = row as Record<string, unknown>
-      if (typeof user.id !== 'string' || typeof user.username !== 'string') return null
-      return {
-        id: user.id,
-        username: user.username,
-        passwordHash: String(user.passwordHash),
-        isAdmin: user.isAdmin === 1 || user.isAdmin === true,
-        points: Number(user.points) || 0,
-      }
+      return readUser(sessionUser.get(token, now))
     },
 
     removeSession(token: string) {

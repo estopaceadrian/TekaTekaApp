@@ -1,3 +1,5 @@
+export { Landing } from './Landing'
 export { LoginForm } from './LoginForm'
+export type { LoginReason } from './LoginForm'
 export { useAuth } from './useAuth'
 export type { PublicUser } from './types'

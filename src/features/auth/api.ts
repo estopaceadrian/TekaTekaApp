@@ -1,13 +1,12 @@
+import { apiFetch } from '../../lib/http'
 import type { PublicUser } from './types'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
-
-async function send(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${API_BASE}${path}`, { credentials: 'include', ...init })
+async function send(path: string, init?: Parameters<typeof apiFetch>[1]): Promise<Response> {
+  return apiFetch(path, { retry: false, ...init })
 }
 
 export async function fetchMe(): Promise<PublicUser | null> {
-  const response = await send('/api/auth/me')
+  const response = await apiFetch('/api/auth/me')
   if (!response.ok) return null
   const body = (await response.json()) as { user: PublicUser | null }
   if (!body.user) return null

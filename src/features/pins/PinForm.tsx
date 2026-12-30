@@ -164,6 +164,7 @@ export function PinForm({
           maxLength={80}
           required={!pendingPin}
           disabled={Boolean(pendingPin)}
+          placeholder="Place name"
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
@@ -175,6 +176,7 @@ export function PinForm({
           rows={3}
           required={!pendingPin}
           disabled={Boolean(pendingPin)}
+          placeholder="What should people know about this place?"
           onChange={(event) => setDetails(event.target.value)}
         />
       </label>

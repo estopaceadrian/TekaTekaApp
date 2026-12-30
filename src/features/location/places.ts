@@ -1,12 +1,13 @@
 import type { LatLngBoundsExpression } from 'leaflet'
 import { PH_PLACES, type PhPlace } from '../../data/phPlaces'
+import { CURRENT_AREA_RADIUS_KM } from '../../../shared/config.ts'
 
 export type Coordinates = {
   lat: number
   lng: number
 }
 
-export const CURRENT_AREA_RADIUS_KM = 20
+export { CURRENT_AREA_RADIUS_KM }
 
 export type PlaceWithDistance = PhPlace & {
   distanceKm: number | null

@@ -1,13 +1,13 @@
 import { distanceKm, formatDistance, type Coordinates } from '../location'
-import type { PublicUser } from '../auth/types'
+import type { LoginReason, PublicUser } from '../auth'
 import type {
   CommentView,
   PinConfirmStats,
   PinVoteStats,
   ReactionCount,
   ReactionEmoji,
-} from '../social/types'
-import { useState } from 'react'
+} from '../social'
+import { useEffect, useRef, useState } from 'react'
 import { CommentThread } from './CommentThread'
 import { PinConfirmBar } from './PinConfirmBar'
 import { PinVoteBar } from './PinVoteBar'
@@ -17,8 +17,8 @@ import { formatPinCategory } from './categoryLabels'
 import { formatPinWhen } from './format'
 import { PinPhoto } from './PinPhoto'
 import type { SharedPin } from './types'
-
-const NEARBY_CONFIRM_KM = 0.2
+import { NEARBY_CONFIRM_KM } from '../../../shared/config.ts'
+import { ConfirmQuestion } from './ConfirmQuestion'
 
 type PostCardProps = {
   pin: SharedPin
@@ -31,7 +31,7 @@ type PostCardProps = {
   nextOffset: number | null
   onClose: () => void
   onLoadMore: () => Promise<void>
-  onAddComment: (body: string, parentId: string | null) => Promise<void>
+  onAddComment: (body: string, parentId: string | null, image: File | null) => Promise<void>
   onReactPin: (emoji: ReactionEmoji) => Promise<void>
   onReactComment: (commentId: string, emoji: ReactionEmoji) => Promise<void>
   onReportPin: (reason: string) => Promise<void>
@@ -46,7 +46,9 @@ type PostCardProps = {
   onVotePin: (value: 1 | -1) => Promise<void>
   onUpdateDetails: (details: string) => Promise<void>
   onAddPhoto: (image: File) => Promise<void>
-  onLogin: () => void
+  onLogin: (reason?: LoginReason) => void
+  confirmQuestion?: boolean
+  onConfirmQuestion?: (answer: 'yes' | 'no' | 'skip') => void
 }
 
 export function PostCard({
@@ -76,6 +78,8 @@ export function PostCard({
   onUpdateDetails,
   onAddPhoto,
   onLogin,
+  confirmQuestion = false,
+  onConfirmQuestion,
 }: PostCardProps) {
   const [reporting, setReporting] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -86,6 +90,12 @@ export function PostCard({
   const [photoBusy, setPhotoBusy] = useState(false)
   const isAuthor = user != null && pin.authorId != null && user.id === pin.authorId
   const nearby = origin != null && distanceKm(origin, pin) <= NEARBY_CONFIRM_KM
+  const questionRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!confirmQuestion) return
+    questionRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [confirmQuestion])
 
   return (
     <article className="map-pin-card post-card" aria-label={pin.title}>
@@ -201,38 +211,55 @@ export function PostCard({
         busy={voteBusy}
         error={voteError}
         onVote={(value) => void onVotePin(value)}
-        onLogin={onLogin}
+        onLogin={() => onLogin('vote')}
       />
-      <PinConfirmBar
-        authorId={pin.authorId}
-        user={user}
-        stats={confirmations}
-        busy={confirmBusy}
-        toast={confirmToast}
-        nearby={nearby}
-        changing={changing}
-        onConfirm={() => void onConfirmPin()}
-        onChanged={() => {
-          setDraftDetails(pin.details)
-          setChanging(true)
-        }}
-        onLogin={onLogin}
-      />
+      <div className="pin-confirm-stack">
+        {confirmQuestion && onConfirmQuestion ? (
+          <div ref={questionRef}>
+            <ConfirmQuestion onAnswer={onConfirmQuestion} />
+          </div>
+        ) : null}
+        <PinConfirmBar
+          authorId={pin.authorId}
+          user={user}
+          stats={confirmations}
+          busy={confirmBusy}
+          toast={confirmToast}
+          nearby={nearby}
+          changing={changing}
+          onConfirm={() => void onConfirmPin()}
+          onChanged={() => {
+            if (!user) {
+              onLogin('update')
+              return
+            }
+            setDraftDetails(pin.details)
+            setChanging(true)
+          }}
+          onLogin={() => onLogin('confirm')}
+        />
+      </div>
       <div className="post-card-social">
         <ReactionBar
           reactions={reactions}
-          disabled={!user || pin.commentsClosed}
+          disabled={pin.commentsClosed}
+          needsLogin={!user}
+          onNeedLogin={() => onLogin('react')}
           onReact={(emoji) => void onReactPin(emoji)}
         />
-        {user ? (
-          <button
-            type="button"
-            className="text-button text-button-quiet"
-            onClick={() => setReporting((open) => !open)}
-          >
-            Report
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="text-button text-button-quiet"
+          onClick={() => {
+            if (!user) {
+              onLogin('report')
+              return
+            }
+            setReporting((open) => !open)
+          }}
+        >
+          Report
+        </button>
       </div>
       {reporting ? (
         <ReportForm
@@ -256,6 +283,7 @@ export function PostCard({
         onAddComment={onAddComment}
         onReactComment={onReactComment}
         onReportComment={onReportComment}
+        onLogin={() => onLogin('comment')}
       />
     </article>
   )

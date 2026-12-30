@@ -9,7 +9,9 @@
     "dev:web": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test server/core/*.test.ts server/modules/gamification/*.test.ts server/modules/auth/*.test.ts server/modules/pins/*.test.ts server/modules/images/*.test.ts server/modules/social/*.test.ts server/modules/admin/*.test.ts",
+    "test": "node --test server/core/*.test.ts server/modules/gamification/*.test.ts server/modules/auth/*.test.ts server/modules/pins/*.test.ts server/modules/images/*.test.ts server/modules/social/*.test.ts server/modules/admin/*.test.ts server/modules/analytics/*.test.ts",
+    "test:activation": "node scripts/activation-check.mjs",
+    "test:personas": "node scripts/persona-runs.mjs",
     "preview": "vite preview",
     "start": "SERVE_STATIC=1 node server/index.ts"
   },

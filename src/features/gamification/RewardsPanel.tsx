@@ -7,7 +7,8 @@ type RewardsPanelProps = {
   rewards: RewardsView | null
   error: string | null
   loading: boolean
-  onClose: () => void
+  onClose?: () => void
+  page?: boolean
 }
 
 function groupBadges(badges: BadgeProgress[]) {
@@ -26,18 +27,18 @@ export function RewardsPanel({
   error,
   loading,
   onClose,
+  page = false,
 }: RewardsPanelProps) {
   const next = nextLockedBadge(rewards)
-
-  return (
-    <div className="login-scrim" role="presentation" onClick={onClose}>
+  const body = (
       <div
-        className="rewards-dialog"
-        role="dialog"
-        aria-modal="true"
+        className={page ? 'rewards-dialog rewards-page' : 'rewards-dialog'}
+        role={page ? undefined : 'dialog'}
+        aria-modal={page ? undefined : true}
         aria-labelledby="rewards-dialog-title"
-        onClick={(event) => event.stopPropagation()}
+        onClick={page ? undefined : (event) => event.stopPropagation()}
       >
+        {page || !onClose ? null : (
         <button
           type="button"
           className="icon-button login-dialog-close"
@@ -51,14 +52,21 @@ export function RewardsPanel({
             />
           </svg>
         </button>
-        <h2 id="rewards-dialog-title">Rewards</h2>
-        <div className="rewards-scoreboard">
-          <p className="rewards-score">{rewards ? rewards.points : '—'} EXP</p>
-          <p className="rewards-lead">
-            {username}
-            {rewards ? ` · ${rewards.earnedCount} of ${rewards.totalCount} badges` : null}
-          </p>
-        </div>
+        )}
+        <header className="rewards-head">
+          {page ? (
+            <h1 id="rewards-dialog-title">Rewards</h1>
+          ) : (
+            <h2 id="rewards-dialog-title">Rewards</h2>
+          )}
+          <div className="rewards-scoreboard">
+            <p className="rewards-score">{rewards ? rewards.points : '—'} EXP</p>
+            <p className="rewards-lead">
+              {username}
+              {rewards ? ` · ${rewards.earnedCount} of ${rewards.totalCount} badges` : null}
+            </p>
+          </div>
+        </header>
         {next ? (
           <section className="rewards-next" aria-labelledby="rewards-next-title">
             <BadgeMark id={next.id} earned={false} />
@@ -135,6 +143,19 @@ export function RewardsPanel({
             ))
           : null}
       </div>
+  )
+
+  if (page) {
+    return (
+      <main className="section-page" aria-labelledby="rewards-dialog-title">
+        {body}
+      </main>
+    )
+  }
+
+  return (
+    <div className="login-scrim" role="presentation" onClick={onClose}>
+      {body}
     </div>
   )
 }

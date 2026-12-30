@@ -8,13 +8,13 @@ import {
   sendJson,
 } from '../../core/http.ts'
 import { allowWrite } from '../../core/rateLimit.ts'
+import { fingerprintBody, replayIdempotent, sendIdempotent } from '../../core/idempotency.ts'
 import { POINTS_PIN_PHOTO } from '../../../shared/gamification/points.ts'
 import { db } from '../../core/db.ts'
-import { auth } from '../auth/routes.ts'
-import { createGamificationService } from '../gamification/service.ts'
-import { pinsService, type PinsService } from '../pins/index.ts'
+import { auth } from '../auth/index.ts'
+import { createGamificationService } from '../gamification/index.ts'
+import { invalidatePinReads, pinsService, readUploadToken, type PinsService } from '../pins/index.ts'
 import { readSessionToken } from '../../core/session.ts'
-import { readUploadToken } from '../pins/uploadToken.ts'
 import {
   MAX_IMAGE_BYTES,
   contentTypeForImage,
@@ -40,6 +40,23 @@ export async function handlePinImageUpload(
     return
   }
 
+  let bytes: Buffer
+  try {
+    bytes = await readBody(req, MAX_IMAGE_BYTES, 'Image is too large.')
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      sendJson(res, 413, { error: error.message })
+      return
+    }
+    throw error
+  }
+
+  const sessionUser = auth.userForToken(readSessionToken(req))
+  const actorId = sessionUser?.id ?? `upload:${visitorKey(req)}`
+  const route = `POST /api/pins/${pinId}/image`
+  const fingerprint = fingerprintBody(bytes)
+  if (replayIdempotent(req, res, actorId, route, fingerprint)) return
+
   if (!pins.get(pinId)) {
     sendJson(res, 404, { error: 'Pin not found.' })
     return
@@ -50,7 +67,6 @@ export async function handlePinImageUpload(
     return
   }
 
-  const sessionUser = auth.userForToken(readSessionToken(req))
   const uploadState = pins.canUploadImage(
     pinId,
     readUploadToken(req.headers['x-pin-upload-token']),
@@ -67,17 +83,6 @@ export async function handlePinImageUpload(
   if (uploadState === 'taken') {
     sendJson(res, 409, { error: 'This pin already has a photo.' })
     return
-  }
-
-  let bytes: Buffer
-  try {
-    bytes = await readBody(req, MAX_IMAGE_BYTES, 'Image is too large.')
-  } catch (error) {
-    if (error instanceof BodyTooLargeError) {
-      sendJson(res, 413, { error: error.message })
-      return
-    }
-    throw error
   }
 
   const kind = detectImage(bytes)
@@ -102,14 +107,21 @@ export async function handlePinImageUpload(
     return
   }
 
+  invalidatePinReads()
   if (pin.authorId && pin.authorUsername) {
     const points = rewards.awardPoints(pin.authorId, POINTS_PIN_PHOTO)
     rewards.syncBadges(pin.authorId, pin.authorUsername)
-    sendJson(res, 200, { ...pin, pointsEarned: POINTS_PIN_PHOTO, points })
+    sendIdempotent(req, res, actorId, route, fingerprint, () => ({
+      status: 200,
+      body: { ...pin, pointsEarned: POINTS_PIN_PHOTO, points },
+    }))
     return
   }
 
-  sendJson(res, 200, pin)
+  sendIdempotent(req, res, actorId, route, fingerprint, () => ({
+    status: 200,
+    body: pin,
+  }))
 }
 
 export async function handlePinImageRead(

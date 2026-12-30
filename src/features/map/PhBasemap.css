@@ -114,6 +114,7 @@
 .map-add-pin button,
 .map-navigate button {
   min-height: 44px;
+  min-width: 108px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
@@ -152,10 +153,10 @@
 }
 
 .map-pin-form {
-  max-width: 380px;
+  max-width: 400px;
   max-height: calc(100% - 24px);
   margin: 0;
-  padding: 16px;
+  padding: 16px 18px 18px;
   overflow: auto;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -186,8 +187,8 @@
 
 .pin-verify-item {
   display: grid;
-  gap: 2px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid #e6e8ee;
   border-radius: 10px;
   background: #f7f8fb;
@@ -219,7 +220,7 @@
 .map-pin-form-head h2 {
   margin: 0;
   color: #171b22;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .map-pin-card {
@@ -230,11 +231,11 @@
   bottom: auto;
   z-index: 500;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   max-width: 400px;
   max-height: min(72vh, 680px);
   margin: 0;
-  padding: 16px;
+  padding: 16px 18px 18px;
   overflow: auto;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -274,13 +275,13 @@
 .map-pin-card-meta {
   margin: 0;
   color: #3d4654;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.45;
 }
 
 .map-pin-card-meta {
   color: #4d5664;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .pin-popup-image {
@@ -304,6 +305,10 @@
 }
 
 @media (max-width: 860px) {
+  .map-pin-card-image {
+    max-height: 96px;
+  }
+
   .map-pin-form,
   .map-add-hint {
     left: 6px;
@@ -337,6 +342,6 @@
   .map-add-hint {
     top: 8px;
     left: 6px;
-    max-width: min(380px, calc(100% - 56px - 8px));
+    max-width: min(400px, calc(100% - 56px - 8px));
   }
 }

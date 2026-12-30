@@ -1,19 +1,42 @@
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import path from 'node:path'
-import { requestPath, sendJson } from './core/http.ts'
+import {
+  beginRequest,
+  bindCors,
+  endRequest,
+  handleOptions,
+  healthStatus,
+  metricsSnapshot,
+  requestPath,
+  sendJson,
+} from './core/index.ts'
+import { handleAnalyticsRequest, analytics } from './modules/analytics/index.ts'
 import { handleAuthRequest } from './modules/auth/index.ts'
-import { handleAdminRequest } from './modules/admin/routes.ts'
+import { handleAdminRequest } from './modules/admin/index.ts'
 import { handlePinImageRead, handlePinImageUpload } from './modules/images/index.ts'
-import { handlePinsRequest, pinsService } from './modules/pins/index.ts'
-import { handlePinDetailsUpdate } from './modules/pins/update.ts'
-import { parseAreaQuery } from './core/geo.ts'
+import {
+  handlePinChangelogRequest,
+  handlePinDetailsUpdate,
+  handlePinsRequest,
+} from './modules/pins/index.ts'
 import {
   handleLeaderboardRequest,
   handleRewardsRequest,
-} from './modules/gamification/routes.ts'
-import { handleSocialRequest } from './modules/social/routes.ts'
+} from './modules/gamification/index.ts'
+import { handleCommentImageUpload, handleSocialRequest } from './modules/social/index.ts'
+
+function loadLocalEnv() {
+  if (!existsSync('.env')) return
+  for (const line of readFileSync('.env', 'utf8').split('\n')) {
+    const match = line.match(/^([A-Z0-9_]+)=(.*)$/)
+    if (!match || process.env[match[1]] != null) continue
+    process.env[match[1]] = match[2]
+  }
+}
+
+loadLocalEnv()
 
 const PORT = Number(process.env.PORT ?? 8787)
 const SERVE_STATIC = process.env.SERVE_STATIC === '1'
@@ -68,7 +91,39 @@ async function serveStatic(reqUrl: string, res: ServerResponse) {
 }
 
 const server = createServer((req, res) => {
+  const started = Date.now()
+  beginRequest()
+  res.on('finish', () => {
+    endRequest(res.statusCode, Date.now() - started)
+  })
+  bindCors(req, res)
   const url = requestPath(req.url ?? '/')
+
+  if (url === '/api/health') {
+    if (handleOptions(req, res)) return
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Use GET for health.' })
+      return
+    }
+    const health = healthStatus()
+    sendJson(res, health.ok ? 200 : 503, health)
+    return
+  }
+
+  if (url === '/api/metrics') {
+    if (handleOptions(req, res)) return
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Use GET for metrics.' })
+      return
+    }
+    sendJson(res, 200, metricsSnapshot())
+    return
+  }
+
+  if (url === '/api/events' || url === '/api/funnel') {
+    void handleAnalyticsRequest(req, res, url === '/api/funnel' ? 'funnel' : 'events')
+    return
+  }
 
   if (url === '/api/leaderboard') {
     void handleLeaderboardRequest(req, res)
@@ -81,21 +136,18 @@ const server = createServer((req, res) => {
   }
 
   if (url === '/api/pin-changelog') {
-    if (req.method !== 'GET') {
-      sendJson(res, 405, { error: 'Use GET for the pin changelog.' })
-      return
-    }
-    const area = parseAreaQuery(req.url ?? '/')
-    if (typeof area === 'string') {
-      sendJson(res, 400, { error: area })
-      return
-    }
-    sendJson(res, 200, pinsService.listChangelog(area))
+    void handlePinChangelogRequest(req, res)
     return
   }
 
   if (url === '/api/pins') {
     void handlePinsRequest(req, res).catch(() => {
+      analytics.capture({
+        name: 'server_error',
+        visitorId: 'server_api',
+        properties: { message: 'Could not save or load pins.', route: '/api/pins', status: 500 },
+        environment: process.env.NODE_ENV === 'production' ? 'prod' : 'dev',
+      })
       if (!res.headersSent) {
         sendJson(res, 500, { error: 'Could not save or load pins.' })
       }
@@ -131,6 +183,16 @@ const server = createServer((req, res) => {
     return
   }
 
+  const commentImageUpload = url.match(/^\/api\/comments\/([0-9a-f-]{36})\/image$/)
+  if (commentImageUpload) {
+    void handleCommentImageUpload(req, res, commentImageUpload[1]).catch(() => {
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: 'Could not save the comment image.' })
+      }
+    })
+    return
+  }
+
   const pinUpdate = url.match(/^\/api\/pins\/([0-9a-f-]{36})\/details$/)
   if (pinUpdate) {
     void handlePinDetailsUpdate(req, res, pinUpdate[1]).catch(() => {
@@ -151,11 +213,11 @@ const server = createServer((req, res) => {
     return
   }
 
-  const imageRead = url.match(/^\/api\/pin-images\/([^/]+)$/)
+  const imageRead = url.match(/^\/api\/(?:pin|comment)-images\/([^/]+)$/)
   if (imageRead) {
     void handlePinImageRead(req, res, imageRead[1]).catch(() => {
       if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not load the pin image.' })
+        sendJson(res, 500, { error: 'Could not load the image.' })
       }
     })
     return
@@ -173,6 +235,10 @@ const server = createServer((req, res) => {
 
   sendJson(res, 404, { error: 'Not found.' })
 })
+
+server.requestTimeout = 15_000
+server.headersTimeout = 16_000
+server.timeout = 20_000
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Pins API listening on http://127.0.0.1:${PORT}`)

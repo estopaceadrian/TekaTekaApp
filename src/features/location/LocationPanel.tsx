@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PhPlace } from '../../data/phPlaces'
-import { useLeaderboard, WeekLeaderboard } from '../gamification'
-import { formatPinCategory } from '../pins/categoryLabels'
-import { PinPhoto } from '../pins/PinPhoto'
-import { PinChangelog, formatPinWhen, type PinChangelogEntry, type SharedPin } from '../pins'
+import {
+  PinChangelog,
+  PinPhoto,
+  formatPinCategory,
+  formatPinWhen,
+  type PinChangelogEntry,
+  type SharedPin,
+} from '../pins'
 import {
   distanceKm,
   formatCoordinates,
@@ -35,6 +39,51 @@ type LocationPanelProps = {
   onSelectPin: (id: string) => void
   onClearPin: () => void
   viewerUsername?: string | null
+}
+
+function NextStep({
+  pins,
+  origin,
+  onSelectPin,
+}: {
+  pins: SharedPin[]
+  origin: Coordinates
+  onSelectPin: (id: string) => void
+}) {
+  const first = pins[0]
+  if (!first) return null
+  const rest = pins.slice(1)
+
+  return (
+    <section className="next-step" aria-labelledby="next-step-title">
+      <h2 className="next-step-title" id="next-step-title">
+        Pins to confirm
+      </h2>
+      <button type="button" className="next-step-main" onClick={() => onSelectPin(first.id)}>
+        <span className="next-step-name">{first.title}</span>
+        <span className="next-step-meta">
+          {formatDistance(distanceKm(origin, first))} · Still accurate · +2 EXP
+        </span>
+      </button>
+      {rest.length > 0 ? (
+        <ul className="next-step-more">
+          {rest.map((pin) => (
+            <li key={pin.id}>
+              <button type="button" className="column-item" onClick={() => onSelectPin(pin.id)}>
+                <span className="column-item-title">{pin.title}</span>
+                <span className="column-item-meta">
+                  {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
+                  {pin.confirmsThisWeek
+                    ? ` · ${pin.confirmsThisWeek} this week`
+                    : ' · No confirms this week'}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  )
 }
 
 function ParentRail({
@@ -137,10 +186,6 @@ export function LocationPanel({
   const isAtNearestCity = focusedCity.id === nearest.id
   const pinFocusMode = Boolean(selectedPinId && !addingPin)
   const focusedPin = selectedPinId ? pins.find((pin) => pin.id === selectedPinId) : null
-  const { board: leaderboardBoard, error: leaderboardError } = useLeaderboard(true)
-  const you = viewerUsername
-    ? leaderboardBoard?.entries.find((row) => row.username === viewerUsername)
-    : null
   const pinsToConfirm = useMemo(() => {
     return [...pins]
       .filter((pin) => !viewerUsername || pin.authorUsername !== viewerUsername)
@@ -193,8 +238,8 @@ export function LocationPanel({
           <PanelChevron expanded={false} />
         </button>
         <p className="rail-place">{railLabel}</p>
-        <p className="rail-week">
-          {you ? `This week · #${you.rank}` : 'This week'}
+        <p className="rail-pins">
+          {pins.length === 0 ? 'No pins' : `${pins.length} pin${pins.length === 1 ? '' : 's'}`}
         </p>
       </div>
     )
@@ -233,7 +278,7 @@ export function LocationPanel({
               <div className="pin-toolbar column-pin-toolbar">
                 {isAtNearestCity ? (
                   adding ? (
-                    <button type="button" className="text-button" onClick={onCancelAdd}>
+                    <button type="button" className="secondary-button" onClick={onCancelAdd}>
                       Cancel add pin
                     </button>
                   ) : (
@@ -246,7 +291,7 @@ export function LocationPanel({
                     </button>
                   )
                 ) : null}
-                <button type="button" className="text-button" onClick={openProvinceCities}>
+                <button type="button" className="secondary-button" onClick={openProvinceCities}>
                   Find city
                 </button>
               </div>
@@ -261,6 +306,9 @@ export function LocationPanel({
               </p>
             ) : null}
 
+            {!addingPin ? (
+              <NextStep pins={pinsToConfirm} origin={origin} onSelectPin={onSelectPin} />
+            ) : null}
             {cityPins.length === 0 ? (
               <div className="empty column-empty">
                 <p>
@@ -293,15 +341,17 @@ export function LocationPanel({
                       }
                       onClick={() => onSelectPin(pin.id)}
                     >
-                      <span className="column-item-title">{pin.title}</span>
-                      <span className="column-item-meta pin-details">{pin.details}</span>
-                      <span className="column-item-meta">
-                        {pin.category !== 'other' ? `${formatPinCategory(pin.category)} · ` : null}
-                        {pin.score} {pin.score === 1 ? 'pt' : 'pts'} ·{' '}
-                        {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
-                        {pin.confirmsThisWeek
-                          ? ` · ${pin.confirmsThisWeek} this week`
-                          : ' · No confirms this week'}
+                      <span className="column-item-copy">
+                        <span className="column-item-title">{pin.title}</span>
+                        <span className="column-item-meta pin-details">{pin.details}</span>
+                        <span className="column-item-meta">
+                          {pin.category !== 'other' ? `${formatPinCategory(pin.category)} · ` : null}
+                          {pin.score} {pin.score === 1 ? 'pt' : 'pts'} ·{' '}
+                          {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
+                          {pin.confirmsThisWeek
+                            ? ` · ${pin.confirmsThisWeek} this week`
+                            : ' · No confirms this week'}
+                        </span>
                       </span>
                       {pin.imageUrl ? (
                         <PinPhoto
@@ -315,35 +365,7 @@ export function LocationPanel({
                 ))}
               </ul>
             )}
-            {pinsToConfirm.length > 0 && !addingPin ? (
-              <section className="pins-to-confirm" aria-labelledby="pins-to-confirm-title">
-                <h2 className="pins-to-confirm-title" id="pins-to-confirm-title">
-                  Pins to confirm
-                </h2>
-                <ul className="pins-to-confirm-list">
-                  {pinsToConfirm.map((pin) => (
-                    <li key={pin.id}>
-                      <button
-                        type="button"
-                        className="column-item"
-                        onClick={() => onSelectPin(pin.id)}
-                      >
-                        <span className="column-item-title">{pin.title}</span>
-                        <span className="column-item-meta">
-                          {formatDistance(distanceKm(origin, pin))} · {formatPinWhen(pin.createdAt)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
             <PinChangelog entries={changelog} />
-            <WeekLeaderboard
-              board={leaderboardBoard}
-              error={leaderboardError}
-              highlightUsername={viewerUsername}
-            />
           </section>
         </div>
       </div>
@@ -352,34 +374,33 @@ export function LocationPanel({
 
   return (
     <div className="panel-body">
-      <div className="panel-toolbar">
-        <nav className="nav-trail" aria-label="Location path">
-          <span className="nav-trail-current" aria-current="page">
-            {nearest.province}
-          </span>
-        </nav>
-        <button
-          type="button"
-          className="rail-toggle"
-          aria-expanded="true"
-          aria-label="Collapse locations"
-          onClick={onToggleExpanded}
-        >
-          <PanelChevron expanded={true} />
-        </button>
-      </div>
-
       {pinsError ? <p className="form-error panel-error">{pinsError}</p> : null}
 
       <div className="nav-columns nav-columns-single">
         {columnStack === 'cities' ? (
           <section className="nav-column nav-column-full" aria-label="Nearby cities">
             <header className="column-head">
-              <h2 className="column-title">{nearest.province}</h2>
-              <p className="column-meta">
-                {nearbyPlaces.length} cities · {formatCoordinates(origin)}
-              </p>
+              <div className="column-head-row">
+                <div>
+                  <h2 className="column-title">{nearest.province}</h2>
+                  <p className="column-meta">
+                    {nearbyPlaces.length} cities · {formatCoordinates(origin)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="rail-toggle"
+                  aria-expanded="true"
+                  aria-label="Collapse locations"
+                  onClick={onToggleExpanded}
+                >
+                  <PanelChevron expanded={true} />
+                </button>
+              </div>
             </header>
+            {!addingPin ? (
+              <NextStep pins={pinsToConfirm} origin={origin} onSelectPin={onSelectPin} />
+            ) : null}
             <label className="search column-search">
               <span className="visually-hidden">Find city</span>
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -402,7 +423,7 @@ export function LocationPanel({
             <ul className="column-list">
               {places.length === 0 ? (
                 <li>
-                  <p className="empty">No match.</p>
+                  <p className="empty">No city matches that search.</p>
                 </li>
               ) : (
                 places.map((place) => {
@@ -426,11 +447,6 @@ export function LocationPanel({
                 })
               )}
             </ul>
-            <WeekLeaderboard
-              board={leaderboardBoard}
-              error={leaderboardError}
-              highlightUsername={viewerUsername}
-            />
           </section>
         ) : null}
       </div>

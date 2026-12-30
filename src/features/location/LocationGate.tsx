@@ -1,9 +1,12 @@
 import { AppHeader } from '../../components/AppHeader'
+import type { PublicUser } from '../auth'
 import type { LocationStatus } from './useGeolocation'
 
 type LocationGateProps = {
   status: LocationStatus
+  user?: PublicUser | null
   onRequestLocation: () => void
+  onLogout?: () => void
 }
 
 function inAppBrowserName(userAgent: string): string | null {
@@ -25,7 +28,12 @@ function deviceHelp(userAgent: string): string {
   return 'Allow location in the browser site settings, then try again.'
 }
 
-export function LocationGate({ status, onRequestLocation }: LocationGateProps) {
+export function LocationGate({
+  status,
+  user = null,
+  onRequestLocation,
+  onLogout,
+}: LocationGateProps) {
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent
   const inApp = inAppBrowserName(userAgent)
   const title =
@@ -43,12 +51,21 @@ export function LocationGate({ status, onRequestLocation }: LocationGateProps) {
         ? 'Allow location for this site, then try again. The map opens only after your area is known.'
         : status === 'unavailable'
           ? 'This browser could not read your location. Try again from a browser that can share location.'
-          : 'Allow location to open the map on your current area. After that you can browse nearby pins, or log in to add one.'
+          : 'Allow location to open the map on your current area. Then open a nearby pin, or add one.'
 
   return (
     <div className="app-shell">
-      <AppHeader />
+      <AppHeader user={user} onLogout={onLogout} />
       <main className="location-gate">
+        <span className="location-gate-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="48" height="48">
+            <circle cx="16" cy="16" r="15" fill="#1f8a4c" />
+            <path
+              d="M16 7.5c-3.4 0-6.1 2.6-6.1 5.9 0 4.4 6.1 11.1 6.1 11.1s6.1-6.7 6.1-11.1c0-3.3-2.7-5.9-6.1-5.9zm0 8.1a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"
+              fill="#fff"
+            />
+          </svg>
+        </span>
         <h1>{title}</h1>
         <p>{copy}</p>
         {status === 'denied' || status === 'unavailable' ? (

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { POINTS_PIN_CONFIRM } from '../../../shared/gamification/points.ts'
+import { CURRENT_AREA_RADIUS_KM } from '../../../shared/config.ts'
 import { distanceKm } from '../../core/geo.ts'
 import { manilaWeekBucket } from '../../../shared/gamification/weekBucket.ts'
-import { createGamificationRepository } from '../gamification/repository.ts'
-import { createGamificationService } from '../gamification/service.ts'
-import { createPinsRepository } from '../pins/repository.ts'
-import { isBlockedSocialText } from '../pins/validation.ts'
+import {
+  createGamificationRepository,
+  createGamificationService,
+} from '../gamification/index.ts'
+import { createPinsRepository, isBlockedSocialText } from '../pins/index.ts'
 import { createSocialRepository } from './repository.ts'
 import { REACTION_EMOJIS, type CommentView } from './types.ts'
 
@@ -27,6 +29,7 @@ function buildThread(
     authorUsername: string
     body: string
     createdAt: string
+    imageName: string | null
   }>,
 ): CommentView[] {
   const byParent = new Map<string | null, CommentView[]>()
@@ -37,6 +40,7 @@ function buildThread(
       authorUsername: row.authorUsername,
       body: row.body,
       createdAt: row.createdAt,
+      imageUrl: row.imageName ? `/api/comment-images/${row.imageName}` : null,
       replies: [],
     }
     const bucket = byParent.get(row.parentId) ?? []
@@ -75,7 +79,7 @@ export function createSocialService(database: DatabaseSync) {
     comment(pinId: string, authorId: string, body: string, parentId: string | null) {
       requireOpenPin(pinId)
       const text = body.trim()
-      if (!text || text.length > 500) {
+      if (text.length > 500) {
         throw new SocialError(400, 'Write 1 to 500 characters.')
       }
       if (isBlockedSocialText(text)) {
@@ -92,13 +96,45 @@ export function createSocialService(database: DatabaseSync) {
       return { id }
     },
 
+    attachCommentImage(commentId: string, userId: string, imageName: string) {
+      const comment = repo.comment(commentId)
+      if (!comment || comment.hidden === 1) {
+        throw new SocialError(404, 'Comment not found.')
+      }
+      requireOpenPin(comment.pinId)
+      if (comment.authorId !== userId) {
+        throw new SocialError(403, 'Only the comment author can add this photo.')
+      }
+      if (comment.imageName) {
+        throw new SocialError(409, 'This comment already has a photo.')
+      }
+      if (!repo.attachCommentImage(commentId, imageName)) {
+        throw new SocialError(409, 'This comment already has a photo.')
+      }
+      return { imageUrl: `/api/comment-images/${imageName}` }
+    },
+
+    commentForImage(commentId: string) {
+      return repo.comment(commentId)
+    },
+
     reactions(targetType: 'pin' | 'comment', targetId: string, userId: string | null) {
       if (targetType === 'pin') requireOpenPin(targetId)
+      if (targetType === 'comment') {
+        const comment = repo.comment(targetId)
+        if (!comment || comment.hidden === 1) throw new SocialError(404, 'Comment not found.')
+        requireOpenPin(comment.pinId)
+      }
       return repo.reactionCounts(targetType, targetId, userId)
     },
 
     react(targetType: 'pin' | 'comment', targetId: string, userId: string, emoji: string) {
       if (targetType === 'pin') requireOpenPin(targetId)
+      if (targetType === 'comment') {
+        const comment = repo.comment(targetId)
+        if (!comment || comment.hidden === 1) throw new SocialError(404, 'Comment not found.')
+        requireOpenPin(comment.pinId)
+      }
       if (!(REACTION_EMOJIS as readonly string[]).includes(emoji)) {
         throw new SocialError(400, 'Unknown reaction.')
       }
@@ -148,7 +184,7 @@ export function createSocialService(database: DatabaseSync) {
       if (
         !Number.isFinite(visitor.lat) ||
         !Number.isFinite(visitor.lng) ||
-        distanceKm(visitor, pin) > 20
+        distanceKm(visitor, pin) > CURRENT_AREA_RADIUS_KM
       ) {
         throw new SocialError(400, 'Confirm a pin in your current area.')
       }

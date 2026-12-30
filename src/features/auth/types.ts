@@ -1,4 +1,4 @@
-import type { UserBadge } from '../gamification/types'
+import type { UserBadge } from '../gamification'
 
 export type PublicUser = {
   id: string

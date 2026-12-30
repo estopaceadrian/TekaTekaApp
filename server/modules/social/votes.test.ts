@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, it } from 'node:test'
 import { migrate } from '../../core/db.ts'
-import { createAuthService } from '../auth/service.ts'
-import { createPinsRepository } from '../pins/repository.ts'
+import { createAuthService } from '../auth/index.ts'
+import { createPinsRepository } from '../pins/index.ts'
 import { createSocialService, SocialError } from './service.ts'
 
 function setup() {

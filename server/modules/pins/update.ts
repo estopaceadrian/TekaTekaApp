@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { AuthError } from '../auth/service.ts'
-import { auth } from '../auth/routes.ts'
+import { AuthError, auth } from '../auth/index.ts'
 import {
   BodyTooLargeError,
   handleOptions,
@@ -9,6 +8,8 @@ import {
 } from '../../core/http.ts'
 import { allowWrite } from '../../core/rateLimit.ts'
 import { readSessionToken } from '../../core/session.ts'
+import { fingerprintBody, replayIdempotent, sendIdempotent } from '../../core/idempotency.ts'
+import { invalidatePinReads } from './readCache.ts'
 import { pinsService } from './service.ts'
 
 export async function handlePinDetailsUpdate(
@@ -31,11 +32,6 @@ export async function handlePinDetailsUpdate(
       return
     }
     throw error
-  }
-
-  if (!allowWrite(`pin-update:${user.id}`)) {
-    sendJson(res, 429, { error: 'Too many pin updates. Try again in a few minutes.' })
-    return
   }
 
   let raw: string
@@ -75,13 +71,37 @@ export async function handlePinDetailsUpdate(
     return
   }
 
+  const fingerprint = fingerprintBody(raw)
+  if (replayIdempotent(req, res, user.id, `POST /api/pins/${pinId}/details`, fingerprint)) {
+    return
+  }
+
+  if (!allowWrite(`pin-update:${user.id}`)) {
+    sendJson(res, 429, { error: 'Too many pin updates. Try again in a few minutes.' })
+    return
+  }
+
   try {
-    const updated = pinsService.updateDetails(pinId, details, { lat, lng })
-    if (!updated) {
-      sendJson(res, 404, { error: 'Pin not found.' })
-      return
-    }
-    sendJson(res, 200, updated)
+    sendIdempotent(
+      req,
+      res,
+      user.id,
+      `POST /api/pins/${pinId}/details`,
+      fingerprint,
+      () => {
+        try {
+          const updated = pinsService.updateDetails(pinId, details, { lat, lng })
+          if (!updated) return { status: 404, body: { error: 'Pin not found.' } }
+          invalidatePinReads()
+          return { status: 200, body: updated }
+        } catch (error) {
+          if (error instanceof Error && error.message === 'AREA') {
+            return { status: 400, body: { error: 'Update a pin in your current area.' } }
+          }
+          throw error
+        }
+      },
+    )
   } catch (error) {
     if (error instanceof Error && error.message === 'AREA') {
       sendJson(res, 400, { error: 'Update a pin in your current area.' })

@@ -1,5 +1,5 @@
-import type { PublicUser } from '../auth/types'
-import type { PinConfirmStats } from '../social/types'
+import type { PublicUser } from '../auth'
+import type { PinConfirmStats } from '../social'
 
 type PinConfirmBarProps = {
   authorId: string | null
@@ -59,6 +59,8 @@ export function PinConfirmBar({
       {nearby && !isAuthor && !stats?.mine ? (
         <p className="pin-confirm-nearby">You are near this pin. Still accurate?</p>
       ) : null}
+      {agreeLine ? <p className="pin-confirm-meta">{agreeLine}</p> : null}
+      {checked ? <p className="pin-confirm-meta">{checked}</p> : null}
       <div className="pin-confirm-row">
         {user ? (
           <button
@@ -84,14 +86,12 @@ export function PinConfirmBar({
             {isAuthor ? 'Update details' : 'It changed'}
           </button>
         ) : (
-          <button type="button" className="secondary-button pin-confirm-action" onClick={onLogin}>
-            Log in to update
+          <button type="button" className="secondary-button pin-confirm-action" onClick={onChanged}>
+            It changed
           </button>
         )}
         <ConfirmHint user={user} isAuthor={isAuthor} />
       </div>
-      {agreeLine ? <p className="pin-confirm-meta">{agreeLine}</p> : null}
-      {checked ? <p className="pin-confirm-meta">{checked}</p> : null}
     </section>
   )
 }

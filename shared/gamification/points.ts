@@ -1,3 +1,5 @@
-export const POINTS_PIN_CREATE = 10
-export const POINTS_PIN_PHOTO = 5
-export const POINTS_PIN_CONFIRM = 2
+export {
+  POINTS_PIN_CONFIRM,
+  POINTS_PIN_CREATE,
+  POINTS_PIN_PHOTO,
+} from '../config.ts'

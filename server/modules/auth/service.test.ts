@@ -36,4 +36,15 @@ describe('auth service', () => {
       return true
     })
   })
+
+  it('logs in with the hashed password', () => {
+    const auth = setup()
+    auth.register('mapper', 'password123')
+    const token = auth.login('mapper', 'password123')
+    assert.equal(auth.userForToken(token)?.username, 'mapper')
+    assert.throws(
+      () => auth.login('mapper', 'wrong-password'),
+      (error: AuthError) => error.status === 401,
+    )
+  })
 })

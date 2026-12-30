@@ -11,7 +11,7 @@ import {
 import 'leaflet/dist/leaflet.css'
 import { boundsAround, type Coordinates } from '../location'
 import { type NewPin, type SharedPin } from '../pins'
-import { PinForm } from '../pins/PinForm'
+import { PinForm } from '../pins'
 import {
   OSM_ATTRIBUTION,
   OSM_TILE_URL,

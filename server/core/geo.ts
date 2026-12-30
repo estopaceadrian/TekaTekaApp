@@ -1,3 +1,5 @@
+import { CURRENT_AREA_RADIUS_KM } from '../../shared/config.ts'
+
 type Point = {
   lat: number
   lng: number
@@ -45,7 +47,7 @@ export function parseAreaQuery(url: string): AreaQuery | string {
   const params = new URLSearchParams(query)
   const lat = Number(params.get('lat'))
   const lng = Number(params.get('lng'))
-  const radiusKm = Number(params.get('radiusKm') ?? '20')
+  const radiusKm = Number(params.get('radiusKm') ?? String(CURRENT_AREA_RADIUS_KM))
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(radiusKm)) {
     return 'Area filter needs numeric lat, lng, and radiusKm.'

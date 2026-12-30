@@ -8,6 +8,7 @@ export type CommentView = {
   authorUsername: string
   body: string
   createdAt: string
+  imageUrl: string | null
   replies: CommentView[]
 }
 

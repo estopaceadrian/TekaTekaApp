@@ -11,17 +11,22 @@ export function createSocialRepository(database: DatabaseSync) {
     VALUES (?, ?, ?, ?, ?, ?, 0)
   `)
   const commentById = database.prepare(`
-    SELECT id, pin_id AS pinId, parent_id AS parentId, hidden
+    SELECT id, pin_id AS pinId, parent_id AS parentId, author_id AS authorId, hidden, image_name AS imageName
     FROM comments
     WHERE id = ?
   `)
   const listComments = database.prepare(`
-    SELECT c.id, c.parent_id AS parentId, u.username AS authorUsername, c.body, c.created_at AS createdAt
+    SELECT c.id, c.parent_id AS parentId, u.username AS authorUsername, c.body, c.created_at AS createdAt, c.image_name AS imageName
     FROM comments c
     JOIN users u ON u.id = c.author_id
     WHERE c.pin_id = ? AND c.hidden = 0
     ORDER BY c.created_at ASC, c.id ASC
     LIMIT ? OFFSET ?
+  `)
+  const setCommentImage = database.prepare(`
+    UPDATE comments
+    SET image_name = ?
+    WHERE id = ? AND image_name IS NULL AND hidden = 0
   `)
   const toggleReaction = database.prepare(`
     DELETE FROM reactions
@@ -91,7 +96,14 @@ export function createSocialRepository(database: DatabaseSync) {
 
     comment(id: string) {
       return commentById.get(id) as
-        | { id: string; pinId: string; parentId: string | null; hidden: number }
+        | {
+            id: string
+            pinId: string
+            parentId: string | null
+            authorId: string
+            hidden: number
+            imageName: string | null
+          }
         | undefined
     },
 
@@ -102,7 +114,12 @@ export function createSocialRepository(database: DatabaseSync) {
         authorUsername: string
         body: string
         createdAt: string
+        imageName: string | null
       }>
+    },
+
+    attachCommentImage(id: string, imageName: string) {
+      return setCommentImage.run(imageName, id).changes > 0
     },
 
     toggleReaction(userId: string, targetType: string, targetId: string, emoji: string) {

@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { AuthError } from '../auth/service.ts'
-import { auth } from '../auth/routes.ts'
+import { AuthError, auth } from '../auth/index.ts'
 import { parseAreaQuery } from '../../core/geo.ts'
 import {
   BodyTooLargeError,
@@ -10,14 +9,34 @@ import {
 } from '../../core/http.ts'
 import { allowWrite } from '../../core/rateLimit.ts'
 import { readSessionToken } from '../../core/session.ts'
+import { fingerprintBody, replayIdempotent, sendIdempotent } from '../../core/idempotency.ts'
 import { POINTS_PIN_CREATE } from '../../../shared/gamification/points.ts'
 import { db } from '../../core/db.ts'
 import { duplicatePinError } from './duplicates.ts'
-import { createGamificationService } from '../gamification/service.ts'
+import { createGamificationService } from '../gamification/index.ts'
+import { cachedChangelog, cachedPinList, invalidatePinReads } from './readCache.ts'
 import { pinsService, type PinsService } from './service.ts'
 import { parseNewPin } from './validation.ts'
 
 const gamification = createGamificationService(db)
+
+export async function handlePinChangelogRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  service: PinsService = pinsService,
+) {
+  if (handleOptions(req, res)) return
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Use GET for the pin changelog.' })
+    return
+  }
+  const area = parseAreaQuery(req.url ?? '/')
+  if (typeof area === 'string') {
+    sendJson(res, 400, { error: area })
+    return
+  }
+  sendJson(res, 200, cachedChangelog(area, () => service.listChangelog(area)))
+}
 
 export async function handlePinsRequest(
   req: IncomingMessage,
@@ -32,7 +51,7 @@ export async function handlePinsRequest(
       sendJson(res, 400, { error: area })
       return
     }
-    sendJson(res, 200, service.list(area))
+    sendJson(res, 200, cachedPinList(area, () => service.list(area)))
     return
   }
 
@@ -65,6 +84,9 @@ export async function handlePinsRequest(
       return
     }
 
+    const fingerprint = fingerprintBody(raw)
+    if (replayIdempotent(req, res, user.id, 'POST /api/pins', fingerprint)) return
+
     const duplicate = service.findDuplicate(parsed)
     if (duplicate) {
       sendJson(res, 409, { error: duplicatePinError(duplicate) })
@@ -76,10 +98,20 @@ export async function handlePinsRequest(
       return
     }
 
-    const created = service.create(parsed, user.id)
-    const points = gamification.awardPoints(user.id, POINTS_PIN_CREATE)
-    gamification.syncBadges(user.id, user.username)
-    sendJson(res, 201, { ...created, pointsEarned: POINTS_PIN_CREATE, points })
+    sendIdempotent(req, res, user.id, 'POST /api/pins', fingerprint, () => {
+      const duplicateNow = service.findDuplicate(parsed)
+      if (duplicateNow) {
+        return { status: 409, body: { error: duplicatePinError(duplicateNow) } }
+      }
+      const created = service.create(parsed, user.id)
+      const points = gamification.awardPoints(user.id, POINTS_PIN_CREATE)
+      gamification.syncBadges(user.id, user.username)
+      invalidatePinReads()
+      return {
+        status: 201,
+        body: { ...created, pointsEarned: POINTS_PIN_CREATE, points },
+      }
+    })
     return
   }
 

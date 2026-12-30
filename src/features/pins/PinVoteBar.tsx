@@ -1,5 +1,5 @@
-import type { PublicUser } from '../auth/types'
-import type { PinVoteStats } from '../social/types'
+import type { PublicUser } from '../auth'
+import type { PinVoteStats } from '../social'
 
 type PinVoteBarProps = {
   authorId: string | null
@@ -26,47 +26,39 @@ export function PinVoteBar({
 
   return (
     <section className="pin-vote-bar" aria-label="Pin votes">
-      <div className="pin-vote-head">
+      <div className="pin-vote-reddit">
+        <button
+          type="button"
+          className={stats?.mine === 1 ? 'pin-vote-arrow is-on' : 'pin-vote-arrow'}
+          disabled={user ? !canVote : false}
+          aria-pressed={stats?.mine === 1}
+          aria-label="Upvote"
+          onClick={() => (user ? onVote(1) : onLogin())}
+        >
+          <VoteArrow up />
+        </button>
         <p className="pin-vote-score">
           {score} {score === 1 ? 'pt' : 'pts'}
         </p>
-        <p className="pin-vote-meta">
-          {stats ? `${stats.up} up · ${stats.down} down` : 'Loading votes…'}
-        </p>
+        <button
+          type="button"
+          className={stats?.mine === -1 ? 'pin-vote-arrow is-on is-down' : 'pin-vote-arrow'}
+          disabled={user ? !canVote : false}
+          aria-pressed={stats?.mine === -1}
+          aria-label="Downvote"
+          onClick={() => (user ? onVote(-1) : onLogin())}
+        >
+          <VoteArrow up={false} />
+        </button>
       </div>
+      <p className="pin-vote-meta">
+        {stats ? `${stats.up} up · ${stats.down} down` : 'Loading votes…'}
+      </p>
       {error ? (
         <p className="form-error" role="status">
           {error}
         </p>
       ) : null}
-      {user ? (
-        <div className="pin-vote-actions">
-          <button
-            type="button"
-            className={stats?.mine === 1 ? 'pin-vote-button is-on' : 'pin-vote-button'}
-            disabled={!canVote}
-            aria-pressed={stats?.mine === 1}
-            onClick={() => onVote(1)}
-          >
-            <VoteArrow up />
-            Upvote
-          </button>
-          <button
-            type="button"
-            className={stats?.mine === -1 ? 'pin-vote-button is-on is-down' : 'pin-vote-button'}
-            disabled={!canVote}
-            aria-pressed={stats?.mine === -1}
-            onClick={() => onVote(-1)}
-          >
-            <VoteArrow up={false} />
-            Downvote
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="secondary-button pin-vote-login" onClick={onLogin}>
-          Log in to vote
-        </button>
-      )}
       <p className="pin-vote-hint">{voteHint(user, isAuthor, score)}</p>
     </section>
   )
@@ -81,7 +73,7 @@ function voteHint(user: PublicUser | null, isAuthor: boolean, score: number) {
 
 function VoteArrow({ up }: { up: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
       <path
         d={up ? 'M8 3.2 13.2 9H10v3.8H6V9H2.8z' : 'M8 12.8 2.8 7H6V3.2h4V7h3.2z'}
         fill="currentColor"

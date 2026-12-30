@@ -1,10 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { AuthError } from '../auth/service.ts'
-import { auth } from '../auth/routes.ts'
+import { AuthError, auth } from '../auth/index.ts'
 import { handleOptions, readTextBody, sendJson } from '../../core/http.ts'
 import { readSessionToken } from '../../core/session.ts'
-import { pinsService } from '../pins/service.ts'
-import { createSocialService, SocialError } from '../social/service.ts'
+import { invalidatePinReads, pinsService } from '../pins/index.ts'
+import { createSocialService, SocialError } from '../social/index.ts'
 import { db } from '../../core/db.ts'
 
 const social = createSocialService(db)
@@ -28,6 +27,7 @@ export async function handleAdminRequest(
 
   if (action === 'hide-pin' && id) {
       pinsService.hide(id)
+      invalidatePinReads()
       return sendJson(res, 200, { ok: true })
     }
     if (action === 'hide-comment' && id) {

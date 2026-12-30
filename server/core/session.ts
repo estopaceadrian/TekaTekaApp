@@ -11,5 +11,6 @@ export function readSessionToken(req: IncomingMessage): string {
 
 export function sessionCookie(token: string): string {
   const maxAge = token ? 604_800 : 0
-  return `session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`
+  const secure = process.env.COOKIE_SECURE === '1' ? '; Secure' : ''
+  return `session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure}`
 }

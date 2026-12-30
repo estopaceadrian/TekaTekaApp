@@ -7,6 +7,7 @@ import {
   fetchPinReactions,
   fetchPinVotes,
   postComment,
+  uploadCommentImage,
   reportComment,
   reportPin,
   toggleCommentReaction,
@@ -120,9 +121,10 @@ export function usePinSocial(
   }, [nextOffset, pinId])
 
   const addComment = useCallback(
-    async (body: string, parentId: string | null) => {
+    async (body: string, parentId: string | null, image: File | null = null) => {
       if (!pinId) return
-      await postComment(pinId, body, parentId)
+      const id = await postComment(pinId, body, parentId)
+      if (image) await uploadCommentImage(id, image)
       await reload()
     },
     [pinId, reload],

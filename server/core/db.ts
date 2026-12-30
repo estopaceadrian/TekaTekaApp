@@ -131,17 +131,50 @@ export function migrate(db: DatabaseSync) {
       reason TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      visitor_id TEXT NOT NULL,
+      user_id TEXT,
+      properties TEXT NOT NULL,
+      environment TEXT NOT NULL,
+      simulated INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS idempotency_keys (
+      actor_id TEXT NOT NULL,
+      route TEXT NOT NULL,
+      key TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      status INTEGER NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (actor_id, route, key)
+    );
   `)
 
   db.exec(`CREATE INDEX IF NOT EXISTS pins_lat_lng ON pins(lat, lng)`)
   db.exec(`CREATE INDEX IF NOT EXISTS pins_hidden_lat_lng ON pins(hidden, lat, lng)`)
+  const commentColumns = db.prepare(`PRAGMA table_info(comments)`).all() as Array<{ name: string }>
+  if (!commentColumns.some((column) => column.name === 'image_name')) {
+    db.exec(`ALTER TABLE comments ADD COLUMN image_name TEXT`)
+  }
+
   db.exec(`CREATE INDEX IF NOT EXISTS comments_pin_id ON comments(pin_id, created_at, id)`)
   db.exec(
     `CREATE INDEX IF NOT EXISTS pin_confirmations_pin_week ON pin_confirmations(pin_id, week_bucket)`,
   )
   db.exec(`CREATE INDEX IF NOT EXISTS pin_changelog_lat_lng ON pin_changelog(lat, lng)`)
   db.exec(`CREATE INDEX IF NOT EXISTS pin_votes_pin_id ON pin_votes(pin_id)`)
+  const userColumns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>
+  if (!userColumns.some((column) => column.name === 'google_sub')) {
+    db.exec(`ALTER TABLE users ADD COLUMN google_sub TEXT`)
+  }
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)`)
   db.exec(`CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions(user_id)`)
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS analytics_events_name_visitor ON analytics_events(name, visitor_id)`,
+  )
 }
 
 export const db = openDatabase()

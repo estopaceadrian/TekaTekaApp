@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { PublicUser } from '../auth/types'
-import type { CommentView, ReactionCount, ReactionEmoji } from '../social/types'
+import type { PublicUser } from '../auth'
+import type { CommentView, ReactionCount, ReactionEmoji } from '../social'
 import { CommentInput } from './CommentInput'
+import { PinPhoto } from './PinPhoto'
 import { ReactionBar } from './ReactionBar'
 import { ReportForm } from './ReportForm'
 import { formatAddedAt } from './format'
@@ -13,9 +14,10 @@ type CommentThreadProps = {
   nextOffset: number | null
   commentReactions: Record<string, ReactionCount[]>
   onLoadMore: () => Promise<void>
-  onAddComment: (body: string, parentId: string | null) => Promise<void>
+  onAddComment: (body: string, parentId: string | null, image: File | null) => Promise<void>
   onReactComment: (commentId: string, emoji: ReactionEmoji) => Promise<void>
   onReportComment: (commentId: string, reason: string) => Promise<void>
+  onLogin: () => void
 }
 
 function CommentItem({
@@ -26,6 +28,7 @@ function CommentItem({
   onAddComment,
   onReact,
   onReport,
+  onLogin,
   commentReactions,
   depth,
 }: {
@@ -33,9 +36,10 @@ function CommentItem({
   user: PublicUser | null
   commentsClosed: boolean
   reactions: ReactionCount[]
-  onAddComment: (body: string, parentId: string | null) => Promise<void>
+  onAddComment: (body: string, parentId: string | null, image: File | null) => Promise<void>
   onReact: (commentId: string, emoji: ReactionEmoji) => Promise<void>
   onReport: (commentId: string, reason: string) => Promise<void>
+  onLogin: () => void
   commentReactions: Record<string, ReactionCount[]>
   depth: number
 }) {
@@ -47,10 +51,19 @@ function CommentItem({
       <p className="comment-meta">
         <strong>{comment.authorUsername}</strong> · {formatAddedAt(comment.createdAt)}
       </p>
-      <p>{comment.body}</p>
+      {comment.body ? <p>{comment.body}</p> : null}
+      {comment.imageUrl ? (
+        <PinPhoto
+          className="comment-image"
+          src={comment.imageUrl}
+          alt={`Photo from ${comment.authorUsername}`}
+        />
+      ) : null}
       <ReactionBar
         reactions={reactions}
-        disabled={!user || commentsClosed}
+        disabled={commentsClosed}
+        needsLogin={!user}
+        onNeedLogin={onLogin}
         onReact={(emoji) => void onReact(comment.id, emoji)}
       />
       {user && !commentsClosed ? (
@@ -82,8 +95,8 @@ function CommentItem({
       {replying ? (
         <CommentInput
           label="Reply"
-          onSubmit={async (body) => {
-            await onAddComment(body, comment.id)
+          onSubmit={async (body, image) => {
+            await onAddComment(body, comment.id, image)
             setReplying(false)
           }}
         />
@@ -100,6 +113,7 @@ function CommentItem({
               onAddComment={onAddComment}
               onReact={onReact}
               onReport={onReport}
+              onLogin={onLogin}
               commentReactions={commentReactions}
               depth={1}
             />
@@ -120,14 +134,20 @@ export function CommentThread({
   onAddComment,
   onReactComment,
   onReportComment,
+  onLogin,
 }: CommentThreadProps) {
   return (
     <section className="comment-thread" aria-label="Comments">
       <h3 className="section-title">Comments</h3>
       {!commentsClosed && user ? (
-        <CommentInput label="Add a comment" onSubmit={(body) => onAddComment(body, null)} />
+        <CommentInput
+          label="Add a comment"
+          onSubmit={(body, image) => onAddComment(body, null, image)}
+        />
       ) : !commentsClosed ? (
-        <p className="pin-hint">Log in to comment.</p>
+        <button type="button" className="text-button" onClick={onLogin}>
+          Log in to comment
+        </button>
       ) : null}
       <ul className="comment-list">
         {comments.map((comment) => (
@@ -140,6 +160,7 @@ export function CommentThread({
             onAddComment={onAddComment}
             onReact={onReactComment}
             onReport={onReportComment}
+            onLogin={onLogin}
             commentReactions={commentReactions}
             depth={0}
           />

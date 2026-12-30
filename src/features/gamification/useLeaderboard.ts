@@ -7,6 +7,7 @@ const POLL_MS = 60_000
 export function useLeaderboard(enabled: boolean) {
   const [board, setBoard] = useState<LeaderboardView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(enabled)
 
   const reload = useCallback(async () => {
     if (!enabled) return
@@ -15,6 +16,8 @@ export function useLeaderboard(enabled: boolean) {
       setError(null)
     } catch {
       setError('Leaderboard unavailable.')
+    } finally {
+      setLoading(false)
     }
   }, [enabled])
 
@@ -25,5 +28,5 @@ export function useLeaderboard(enabled: boolean) {
     return () => window.clearInterval(timer)
   }, [enabled, reload])
 
-  return { board, error }
+  return { board, error, loading }
 }

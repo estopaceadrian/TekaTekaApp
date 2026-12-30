@@ -1,3 +1,4 @@
+import { CURRENT_AREA_RADIUS_KM } from '../../../shared/config.ts'
 import { distanceKm, type AreaQuery } from '../../core/geo.ts'
 import { manilaWeekBucket } from '../../../shared/gamification/weekBucket.ts'
 import { collapsePins, DUPLICATE_RADIUS_KM, findDuplicatePin } from './duplicates.ts'
@@ -80,7 +81,7 @@ export function createPinsService(repository: PinsRepository = createPinsReposit
       if (
         !Number.isFinite(visitor.lat) ||
         !Number.isFinite(visitor.lng) ||
-        distanceKm(visitor, pin) > 20
+        distanceKm(visitor, pin) > CURRENT_AREA_RADIUS_KM
       ) {
         throw new Error('AREA')
       }

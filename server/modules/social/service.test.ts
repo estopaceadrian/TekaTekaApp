@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, it } from 'node:test'
 import { migrate } from '../../core/db.ts'
-import { createAuthService } from '../auth/service.ts'
+import { createAuthService } from '../auth/index.ts'
 import { createSocialService, SocialError } from './service.ts'
 
 function setup() {
@@ -55,6 +55,25 @@ describe('social service', () => {
     const { social, user } = setup()
     assert.equal(social.react('pin', 'open', user.id, '👍').on, true)
     assert.equal(social.react('pin', 'open', user.id, '👍').on, false)
+  })
+
+  it('lets a visitor react to a comment and a reply', () => {
+    const { social, user } = setup()
+    const top = social.comment('open', user.id, 'Top comment', null)
+    const reply = social.comment('open', user.id, 'Reply comment', top.id)
+    assert.equal(social.react('comment', top.id, user.id, '❤️').on, true)
+    assert.equal(social.react('comment', reply.id, user.id, '😂').on, true)
+    assert.equal(social.reactions('comment', top.id, user.id)[0]?.emoji, '❤️')
+    assert.equal(social.reactions('comment', reply.id, user.id)[0]?.emoji, '😂')
+  })
+
+  it('attaches one photo to a comment', () => {
+    const { social, user } = setup()
+    const top = social.comment('open', user.id, '', null)
+    const attached = social.attachCommentImage(top.id, user.id, 'comment-photo.jpg')
+    assert.equal(attached.imageUrl, '/api/comment-images/comment-photo.jpg')
+    assert.equal(social.comments('open').items[0]?.imageUrl, '/api/comment-images/comment-photo.jpg')
+    assert.throws(() => social.attachCommentImage(top.id, user.id, 'other.jpg'), /already has a photo/)
   })
 
   it('confirms pins for points even when comments are closed', () => {

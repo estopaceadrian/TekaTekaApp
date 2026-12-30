@@ -2,7 +2,7 @@ import { BADGE_CATALOG } from '../../../shared/gamification/badges'
 import { BadgeMark } from './BadgeMark'
 import { nextLockedBadge } from './nextBadge'
 import type { RewardsView } from './types'
-import type { PublicUser } from '../auth/types'
+import type { PublicUser } from '../auth'
 
 type PlayerHudProps = {
   user: PublicUser
@@ -29,7 +29,7 @@ export function PlayerHud({ user, rewards, onOpenRewards }: PlayerHudProps) {
       <span className="player-hud-name">{user.username}</span>
       <span className="player-hud-score">{user.points} EXP</span>
       <span className="player-hud-meta">
-        {earnedCount}/{totalCount} badges
+        {earnedCount}/{totalCount}
       </span>
       {next ? (
         <span className="player-hud-next">
@@ -51,9 +51,9 @@ export function PlayerHud({ user, rewards, onOpenRewards }: PlayerHudProps) {
             ) : null}
           </span>
         </span>
-      ) : (
+      ) : rewards ? (
         <span className="player-hud-meta">All badges earned</span>
-      )}
+      ) : null}
     </button>
   )
 }

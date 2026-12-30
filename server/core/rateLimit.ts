@@ -1,18 +1,29 @@
-const WINDOW_MS = 10 * 60 * 1000
-const MAX_WRITES = 8
-const MAX_LOGIN_ATTEMPTS = 20
+import {
+  MAX_LOGIN_ATTEMPTS,
+  MAX_WRITES,
+  RATE_WINDOW_MS,
+} from '../../shared/config.ts'
 
-const hits = new Map<string, number[]>()
+const WINDOW_MS = RATE_WINDOW_MS
+
+type Bucket = {
+  tokens: number
+  updatedAt: number
+}
+
+const buckets = new Map<string, Bucket>()
 
 export function allowKeyed(key: string, max: number, now = Date.now()): boolean {
-  const recent = (hits.get(key) ?? []).filter((time) => now - time < WINDOW_MS)
-  if (recent.length >= max) {
-    hits.set(key, recent)
+  const refillPerMs = max / WINDOW_MS
+  const current = buckets.get(key) ?? { tokens: max, updatedAt: now }
+  const elapsed = Math.max(0, now - current.updatedAt)
+  const tokens = Math.min(max, current.tokens + elapsed * refillPerMs)
+  if (tokens < 1) {
+    buckets.set(key, { tokens, updatedAt: now })
     return false
   }
 
-  recent.push(now)
-  hits.set(key, recent)
+  buckets.set(key, { tokens: tokens - 1, updatedAt: now })
   return true
 }
 
@@ -25,5 +36,5 @@ export function allowLogin(key: string, now = Date.now()): boolean {
 }
 
 export function resetRateLimit() {
-  hits.clear()
+  buckets.clear()
 }

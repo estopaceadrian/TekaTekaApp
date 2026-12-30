@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T06:41:00.000Z",
+  "title": "Design System: TekaTeka",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Harbor Blue",
+        "canonical": "#4a6f9c",
+        "tonalRamp": ["#1b2c40", "#314f6e", "#3d5f87", "#4a6f9c", "#6d8cb3", "#97aec9", "#c5d3e2", "#edf2f7"]
+      },
+      "brand": {
+        "role": "secondary",
+        "displayName": "Map Green",
+        "canonical": "#2a7a4b",
+        "tonalRamp": ["#0f3320", "#1b5434", "#2a7a4b", "#3d9460", "#67b084", "#9dccb0", "#d0e8d9", "#eef7f1"]
+      },
+      "xp": {
+        "role": "secondary",
+        "displayName": "EXP Amber",
+        "canonical": "#8a6500",
+        "tonalRamp": ["#3d2d00", "#5c4400", "#8a6500", "#b38600", "#d4ad33", "#e8cc7a", "#f5e6b3", "#fff4cc"]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Vote Rose",
+        "canonical": "#8b3650",
+        "tonalRamp": ["#3d1723", "#642538", "#8b3650", "#a85a70", "#c48999", "#ddb8c2", "#f0dde3", "#faf4f6"]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "#f4f6f8",
+        "tonalRamp": ["#171b22", "#3d4654", "#5c6573", "#8b93a0", "#cfd5e2", "#e6e8ee", "#f4f6f8", "#ffffff"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Landing wordmark." },
+      "headline": { "displayName": "Headline", "purpose": "Location gate, This week, and Rewards titles." },
+      "title": { "displayName": "Title", "purpose": "Brand and current city." },
+      "body": { "displayName": "Body", "purpose": "Forms, pin details, and gate copy." },
+      "label": { "displayName": "Label", "purpose": "Buttons, section nav, and list titles." },
+      "meta": { "displayName": "Meta", "purpose": "Distance, time, score, and changelog lines." }
+    },
+    "shadows": [
+      { "name": "panel-lift", "value": "0 8px 24px rgba(23, 27, 34, 0.1)", "purpose": "Dialogs and the pin card." },
+      { "name": "soft-edge", "value": "0 1px 4px rgba(23, 27, 34, 0.12)", "purpose": "Quiet raised chips." },
+      { "name": "primary-ledge", "value": "0 4px 0 #314f6e", "purpose": "Primary button rest state." },
+      { "name": "secondary-ledge", "value": "0 3px 0 #e6e8ee", "purpose": "Secondary button rest state." }
+    ],
+    "motion": [
+      { "name": "press", "value": "120ms ease", "purpose": "Button hover, press, and input focus." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "860px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Next useful action, such as Add pin, Log in, or Still accurate.",
+      "html": "<button class=\"ds-btn-primary\">Add pin</button>",
+      "css": ".ds-btn-primary { min-height: 48px; padding: 10px 16px; border: 0; border-radius: 16px; background: #4a6f9c; color: #fff; font: 800 16px/1.2 'Source Sans 3', 'Segoe UI', sans-serif; box-shadow: 0 4px 0 #314f6e; cursor: pointer; } .ds-btn-primary:hover { background: #3d5f87; } .ds-btn-primary:active { transform: translateY(4px); box-shadow: 0 0 0 #314f6e; } .ds-btn-primary:focus-visible { outline: 2px solid #314f6e; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting action, such as Find city or Log out.",
+      "html": "<button class=\"ds-btn-secondary\">Find city</button>",
+      "css": ".ds-btn-secondary { min-height: 44px; padding: 8px 14px; border: 2px solid #e6e8ee; border-radius: 16px; background: #fff; color: #171b22; font: 800 14px/1.2 'Source Sans 3', 'Segoe UI', sans-serif; box-shadow: 0 3px 0 #e6e8ee; cursor: pointer; } .ds-btn-secondary:hover { background: #f3f4f7; } .ds-btn-secondary:active { transform: translateY(3px); box-shadow: 0 0 0 #e6e8ee; } .ds-btn-secondary:focus-visible { outline: 2px solid #4a6f9c; outline-offset: 3px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Username, password, pin title, and search.",
+      "html": "<label class=\"ds-field\">Username<input class=\"ds-input\" value=\"demo\" /></label>",
+      "css": ".ds-field { display: grid; gap: 6px; color: #171b22; font: 700 14px/1.3 'Source Sans 3', 'Segoe UI', sans-serif; } .ds-input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cfd5e2; border-radius: 10px; background: #fff; color: #171b22; font: 400 16px/1.45 'Source Sans 3', 'Segoe UI', sans-serif; } .ds-input:focus-visible { border-color: #4a6f9c; box-shadow: 0 0 0 3px #edf2f7; outline: none; }"
+    },
+    {
+      "name": "Section Nav",
+      "kind": "nav",
+      "refersTo": "section-nav-active",
+      "description": "Header switch for Map, This week, and Rewards.",
+      "html": "<nav class=\"ds-section-nav\"><button class=\"ds-section-item is-active\">Map</button><button class=\"ds-section-item\">This week</button><button class=\"ds-section-item\">Rewards</button></nav>",
+      "css": ".ds-section-nav { display: flex; gap: 4px; } .ds-section-item { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: #171b22; font: 700 14px/1.3 'Source Sans 3', 'Segoe UI', sans-serif; cursor: pointer; } .ds-section-item:hover { background: #f3f4f7; } .ds-section-item.is-active { background: #edf2f7; color: #314f6e; } .ds-section-item:focus-visible { outline: 2px solid #4a6f9c; outline-offset: 2px; }"
+    },
+    {
+      "name": "EXP Pill",
+      "kind": "chip",
+      "refersTo": "xp-pill",
+      "description": "Header EXP count.",
+      "html": "<span class=\"ds-xp-pill\">2 EXP</span>",
+      "css": ".ds-xp-pill { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: #fff4cc; color: #8a6500; font: 800 14px/1.2 'Source Sans 3', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Player HUD",
+      "kind": "custom",
+      "refersTo": "player-hud",
+      "description": "Signed-in header control that opens Rewards.",
+      "html": "<button class=\"ds-player-hud\"><span>demo</span><span class=\"ds-xp-pill\">2 EXP</span><span class=\"ds-badge-count\">0/20</span><span>Next: Pathfinder</span></button>",
+      "css": ".ds-player-hud { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 4px 12px; border: 2px solid #e6e8ee; border-radius: 999px; background: #fff; color: #171b22; font: 700 13px/1.2 'Source Sans 3', 'Segoe UI', sans-serif; cursor: pointer; } .ds-player-hud:focus-visible { outline: 2px solid #4a6f9c; outline-offset: 3px; } .ds-xp-pill { padding: 3px 8px; border-radius: 999px; background: #fff4cc; color: #8a6500; font-weight: 800; } .ds-badge-count { padding: 3px 8px; border: 1px solid #e6e8ee; border-radius: 999px; background: #f7f8fb; font-size: 12px; }"
+    },
+    {
+      "name": "Next Confirm Row",
+      "kind": "card",
+      "refersTo": "button-primary",
+      "description": "First nearby pin to confirm in the side panel.",
+      "html": "<button class=\"ds-next-step\"><span>EXP stall</span><span>1.2 km away · Still accurate · +2 EXP</span></button>",
+      "css": ".ds-next-step { display: grid; gap: 4px; width: 100%; padding: 12px; border: 0; border-radius: 16px; background: #4a6f9c; color: #fff; text-align: left; font: 700 14px/1.3 'Source Sans 3', 'Segoe UI', sans-serif; box-shadow: 0 4px 0 #314f6e; cursor: pointer; } .ds-next-step span:last-child { font-weight: 600; font-size: 12px; } .ds-next-step:active { transform: translateY(4px); box-shadow: 0 0 0 #314f6e; } .ds-next-step:focus-visible { outline: 2px solid #314f6e; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Local Street Map",
+    "overview": "TekaTeka is a practical Philippines map for someone standing in a place and checking what is nearby. The home surface is a Maps.me split: a short header, a left location panel, and a large street map. After login, the header also switches Map, This week, and Rewards. The side panel stays about the visitor’s current area.\n\nThe visual system is cool, quiet, and dense enough to scan. White panels sit on a pale gray page. One slate-blue action color carries primary buttons, the next confirm step, and the current section. Map green is reserved for the TekaTeka mark. Amber marks EXP. Copy stays factual and short.",
+    "keyCharacteristics": [
+      "Maps.me split: header, left panel, map",
+      "One primary action color, used for the next useful step",
+      "Chunky press buttons with a hard ledge",
+      "Source Sans 3 throughout",
+      "Location, pins, and changelog stay in the side panel; weekly rank and badges are separate sections"
+    ],
+    "rules": [
+      { "name": "The One Action Rule", "body": "Harbor Blue marks the next useful action. It does not paint the map, the panel background, or decorative chrome.", "section": "colors" },
+      { "name": "The EXP Rule", "body": "Amber belongs to EXP and weekly score. It is not a second primary button color.", "section": "colors" },
+      { "name": "The Short Copy Rule", "body": "Labels name the action: Add pin, Find city, Still accurate, It changed. No slogans.", "section": "typography" },
+      { "name": "The Location First Rule", "body": "The map stays closed until the current area is known. Pins, confirm, and detail updates stay inside 20 km.", "section": "layout" },
+      { "name": "The Split Sections Rule", "body": "The side panel does not hold the weekly EXP board. Rank lives on This week. Badges live on Rewards.", "section": "layout" },
+      { "name": "The Press Rule", "body": "Buttons feel physical. Hover darkens or raises the fill. Active press collapses the ledge.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep the Maps.me split on Map: header, left panel, map.",
+      "Do keep Add pin and Find city together as compact primary and secondary buttons.",
+      "Do show loading, empty, error, and phone states in the same type and spacing.",
+      "Do keep EXP in the header on every signed-in section.",
+      "Do use real place names and short distances, such as Dagupan City and 1.2 km away."
+    ],
+    "donts": [
+      "Don't open a country-wide map before location is known.",
+      "Don't put This week or the EXP board in the side panel or phone rail.",
+      "Don't open Rewards as a dialog over the map. Rewards is its own section.",
+      "Don't use marketing slogans, streaks, mascots, or a lesson path.",
+      "Don't invent a second primary color for ordinary buttons."
+    ]
+  }
+}

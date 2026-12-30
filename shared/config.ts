@@ -1,0 +1,16 @@
+export const CURRENT_AREA_RADIUS_KM = 20
+export const NEARBY_CONFIRM_KM = 0.2
+export const PIN_START_SCORE = 3
+export const POINTS_PIN_CREATE = 10
+export const POINTS_PIN_PHOTO = 5
+export const POINTS_PIN_CONFIRM = 2
+export const MAX_WRITES = 8
+export const MAX_LOGIN_ATTEMPTS = 20
+export const RATE_WINDOW_MS = 10 * 60 * 1000
+export const CACHE_TTL_MS = 5000
+export const API_TIMEOUT_MS = 8000
+export const API_RETRY_MAX = 3
+export const API_RETRY_BASE_MS = 250
+export const CIRCUIT_FAILURES = 5
+export const CIRCUIT_OPEN_MS = 30_000
+export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
