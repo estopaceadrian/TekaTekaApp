@@ -14,8 +14,8 @@ export function openDatabase(file = DEFAULT_DB_FILE): DatabaseSync {
 
 export function migrate(db: DatabaseSync) {
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
+    PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS pins (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
@@ -177,4 +177,7 @@ export function migrate(db: DatabaseSync) {
   )
 }
 
-export const db = openDatabase()
+// Test files run in parallel processes and each one imports this module.
+// Sharing data/pins.db there makes the migrations race ("database is locked"),
+// so under `node --test` the shared handle is a private in-memory database.
+export const db = openDatabase(process.env.NODE_TEST_CONTEXT ? ':memory:' : DEFAULT_DB_FILE)
