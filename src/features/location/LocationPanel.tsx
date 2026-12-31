@@ -12,6 +12,8 @@ import {
   distanceKm,
   formatCoordinates,
   formatDistance,
+} from './geo'
+import {
   groupPinsByNearestPlace,
   listPlaces,
   nearestPlace,
@@ -21,7 +23,6 @@ import {
 type ColumnStack = 'cities' | 'pins'
 
 type LocationPanelProps = {
-  nearest: PhPlace
   origin: Coordinates
   pins: SharedPin[]
   changelog: PinChangelogEntry[]
@@ -141,7 +142,6 @@ function PanelChevron({ expanded }: { expanded: boolean }) {
 }
 
 export function LocationPanel({
-  nearest,
   origin,
   pins,
   changelog,
@@ -160,6 +160,10 @@ export function LocationPanel({
   onClearPin,
   viewerUsername = null,
 }: LocationPanelProps) {
+  const nearest = useMemo(
+    () => nearestPlace({ lat: origin.lat, lng: origin.lng }),
+    [origin.lat, origin.lng],
+  )
   const [query, setQuery] = useState('')
   const [columnStack, setColumnStack] = useState<ColumnStack>('pins')
   const [focusedCityId, setFocusedCityId] = useState<string>(nearest.id)

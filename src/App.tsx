@@ -5,8 +5,6 @@ import { Landing, LoginForm, useAuth, type LoginReason } from './features/auth'
 import {
   distanceKm,
   LocationGate,
-  LocationPanel,
-  nearestPlace,
   useGeolocation,
   type Coordinates,
 } from './features/location'
@@ -14,8 +12,6 @@ import {
   BadgeUnlock,
   fetchRewards,
   newBadges,
-  RewardsPanel,
-  WeekPage,
 } from './features/gamification'
 import type { RewardsView, UserBadge } from './features/gamification'
 import { PostCard, updatePinDetails, uploadPinImage, usePins, type NewPin } from './features/pins'
@@ -25,10 +21,20 @@ import { captureClientError, identifyUser, track } from './features/analytics'
 import './App.css'
 
 const PhBasemap = lazy(() => import('./features/map'))
+const LocationPanel = lazy(() =>
+  import('./features/location/panel').then((module) => ({ default: module.LocationPanel })),
+)
+const WeekPage = lazy(() =>
+  import('./features/gamification/pages').then((module) => ({ default: module.WeekPage })),
+)
+const RewardsPanel = lazy(() =>
+  import('./features/gamification/pages').then((module) => ({ default: module.RewardsPanel })),
+)
 
 function App() {
   const location = useGeolocation()
   const auth = useAuth()
+  const [section, setSection] = useState<AppSection>('map')
   const {
     pins,
     changelog,
@@ -39,7 +45,7 @@ function App() {
     rememberPin,
     dropPin,
     reloadPins,
-  } = usePins(location.coords)
+  } = usePins(location.coords, section === 'map')
   const [selectedPlace, setSelectedPlace] = useState<PhPlace | null>(null)
   const [addingPin, setAddingPin] = useState(false)
   const [draftPin, setDraftPin] = useState<Coordinates | null>(null)
@@ -52,7 +58,6 @@ function App() {
     () => typeof window === 'undefined' || window.innerWidth > 860,
   )
   const [saveFlash, setSaveFlash] = useState<string | null>(null)
-  const [section, setSection] = useState<AppSection>('map')
   const [rewards, setRewards] = useState<RewardsView | null>(null)
   const [rewardsError, setRewardsError] = useState<string | null>(null)
   const [rewardsLoading, setRewardsLoading] = useState(false)
@@ -252,8 +257,6 @@ function App() {
     )
   }
 
-  const nearest = nearestPlace(location.coords)
-
   async function savePin(input: NewPin, image: File | null) {
     const prior = auth.user
     const { pin, points, pointsEarned } = await addPin(input, image)
@@ -447,16 +450,22 @@ function App() {
         </div>
       ) : null}
 
-      {section === 'week' && auth.user ? <WeekPage username={auth.user.username} /> : null}
+      {section === 'week' && auth.user ? (
+        <Suspense fallback={<main className="section-page"><p>Loading this week…</p></main>}>
+          <WeekPage username={auth.user.username} />
+        </Suspense>
+      ) : null}
 
       {section === 'rewards' && auth.user ? (
-        <RewardsPanel
-          username={auth.user.username}
-          rewards={rewards}
-          error={rewardsError}
-          loading={rewardsLoading}
-          page
-        />
+        <Suspense fallback={<main className="section-page"><p>Loading rewards…</p></main>}>
+          <RewardsPanel
+            username={auth.user.username}
+            rewards={rewards}
+            error={rewardsError}
+            loading={rewardsLoading}
+            page
+          />
+        </Suspense>
       ) : null}
 
       {section === 'map' ? (
@@ -465,8 +474,8 @@ function App() {
           className={panelExpanded ? 'side-panel is-expanded' : 'side-panel'}
           aria-label="Your location"
         >
+          <Suspense fallback={<div className="column-loading">Loading cities…</div>}>
           <LocationPanel
-            nearest={nearest}
             origin={location.coords}
             pins={pins}
             changelog={changelog}
@@ -490,6 +499,7 @@ function App() {
             onClearPin={() => setSelectedPinId(null)}
             viewerUsername={auth.user?.username ?? null}
           />
+          </Suspense>
         </aside>
 
         <section className="map-panel" aria-label="Philippines basemap">

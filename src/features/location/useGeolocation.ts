@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { cartesianDistanceMeters } from '../../../shared/pins/duplicates'
-import type { Coordinates } from './places'
+import type { Coordinates } from './geo'
 
 export type LocationStatus =
   | 'idle'

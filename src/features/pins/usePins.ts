@@ -20,7 +20,7 @@ function withoutToken(pin: CreatedPin): {
   return { pin: shared, points, pointsEarned }
 }
 
-export function usePins(origin: Coordinates | null) {
+export function usePins(origin: Coordinates | null, live = true) {
   const [pins, setPins] = useState<SharedPin[]>([])
   const [changelog, setChangelog] = useState<PinChangelogEntry[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +30,7 @@ export function usePins(origin: Coordinates | null) {
   const lng = origin?.lng
 
   useEffect(() => {
-    if (lat == null || lng == null) return
+    if (lat == null || lng == null || !live) return
 
     const areaLat = lat
     const areaLng = lng
@@ -84,7 +84,7 @@ export function usePins(origin: Coordinates | null) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [lat, lng])
+  }, [lat, lng, live])
 
   const rememberPin = useCallback((pin: SharedPin) => {
     setPins((current) => collapsePins([pin, ...current.filter((item) => item.id !== pin.id)]))

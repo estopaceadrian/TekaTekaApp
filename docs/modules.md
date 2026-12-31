@@ -14,11 +14,11 @@ Each module owns one job. Other code imports the module `index.ts`, not its inne
 |---|---|---|
 | `analytics` | `track()`, visitor id, simulated flag, error capture | `index.ts` |
 | `auth` | landing, username, hashed password, session user | `index.ts` |
-| `location` | gate, geolocation, 20 km places, panel | `index.ts` |
+| `location` | gate, geolocation, 20 km places, panel | `index.ts`; panel loads from `panel.ts` after the area is known |
 | `map` | Leaflet basemap, pin markers, add-pin click | `index.ts` |
 | `pins` | pin list, card, form, confirm question, photos | `index.ts` |
 | `social` | comments, reactions, confirm, votes, reports | `index.ts` |
-| `gamification` | EXP, badges, rewards page, weekly board page | `index.ts` |
+| `gamification` | EXP, badges, rewards page, weekly board page | `index.ts`; This week and Rewards load from `pages.ts` |
 
 ## Server modules (`server/modules/`)
 | Module | Job | Public entry |
