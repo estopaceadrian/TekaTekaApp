@@ -22,10 +22,14 @@ export function useLeaderboard(enabled: boolean) {
   }, [enabled])
 
   useEffect(() => {
-    void reload()
     if (!enabled) return
+    // First load runs just after the effect, not synchronously inside it.
+    const first = window.setTimeout(() => void reload(), 0)
     const timer = window.setInterval(() => void reload(), POLL_MS)
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
   }, [enabled, reload])
 
   return { board, error, loading }

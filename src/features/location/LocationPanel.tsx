@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { PhPlace } from '../../data/phPlaces'
 import {
   PinChangelog,
@@ -198,21 +198,29 @@ export function LocationPanel({
   }, [origin, pins, viewerUsername])
   const closestAreaPin = pinsToConfirm[0] ?? pins[0] ?? null
 
-  useEffect(() => {
-    if (selectedPlaceId) {
-      setFocusedCityId(selectedPlaceId)
+  // Follow the selection from the map: adjust the panel's own state while
+  // rendering (React's "store the previous value" pattern), not in an effect.
+  const [seenPlaceId, setSeenPlaceId] = useState<string | null>(null)
+  const [seenPinId, setSeenPinId] = useState<string | null>(null)
+  const [seenPins, setSeenPins] = useState<typeof pins | null>(null)
+  const placeChanged = selectedPlaceId !== seenPlaceId
+  const pinChanged = selectedPinId !== seenPinId || pins !== seenPins
+  if (placeChanged || pinChanged) {
+    setSeenPlaceId(selectedPlaceId)
+    setSeenPinId(selectedPinId)
+    setSeenPins(pins)
+    const selectedPin =
+      pinChanged && selectedPinId ? pins.find((item) => item.id === selectedPinId) : null
+    const nextCityId = selectedPin
+      ? nearestPlace(selectedPin).id
+      : placeChanged && selectedPlaceId
+        ? selectedPlaceId
+        : null
+    if (nextCityId) {
+      setFocusedCityId(nextCityId)
       setColumnStack('pins')
     }
-  }, [selectedPlaceId])
-
-  useEffect(() => {
-    if (!selectedPinId) return
-    const pin = pins.find((item) => item.id === selectedPinId)
-    if (!pin) return
-    const place = nearestPlace(pin)
-    setFocusedCityId(place.id)
-    setColumnStack('pins')
-  }, [pins, selectedPinId])
+  }
 
   function openCity(place: PhPlace) {
     setFocusedCityId(place.id)

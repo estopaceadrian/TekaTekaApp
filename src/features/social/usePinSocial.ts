@@ -98,7 +98,15 @@ export function usePinSocial(
   }, [pinId, reloadConfirmations, reloadVotes, socialEnabled])
 
   useEffect(() => {
-    void reload()
+    // Load after the effect returns, so the state updates inside reload()
+    // do not run synchronously in the effect body.
+    let active = true
+    queueMicrotask(() => {
+      if (active) void reload()
+    })
+    return () => {
+      active = false
+    }
   }, [reload])
 
   useEffect(() => {
