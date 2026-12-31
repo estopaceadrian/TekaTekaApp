@@ -15,10 +15,110 @@ const BASE = process.env.TEKATEKA_URL ?? 'http://127.0.0.1:5173'
 const DAGUPAN = { latitude: 16.043, longitude: 120.333 }
 
 const personas = [
-  { name: 'grants-location', geo: DAGUPAN, deny: false },
-  { name: 'denies-location', geo: null, deny: true },
-  { name: 'in-app-browser', geo: DAGUPAN, deny: false, userAgent: 'Mozilla/5.0 Instagram 300.0.0.0' },
+  { name: 'grants-location', geo: DAGUPAN, deny: false, action: 'map' },
+  { name: 'denies-location', geo: null, deny: true, action: 'gate' },
+  {
+    name: 'in-app-browser',
+    geo: null,
+    deny: true,
+    action: 'in-app',
+    userAgent: 'Mozilla/5.0 Instagram 300.0.0.0',
+  },
+  { name: 'signed-in-confirm', geo: DAGUPAN, deny: false, action: 'confirm', login: true },
+  { name: 'signed-in-add', geo: DAGUPAN, deny: false, action: 'add' },
 ]
+
+async function enterAccount(page, persona) {
+  const username = page.locator('input[name="username"]')
+  if (!(await username.isVisible().catch(() => false))) return
+  if (persona.login) {
+    await username.fill('demo')
+    await page.locator('input[name="password"]').fill('password123')
+    await page.locator('form').getByRole('button', { name: 'Log in' }).click()
+    return
+  }
+  const stamp = `${Date.now()}`.slice(-6)
+  await page.getByRole('tab', { name: 'Create account' }).click()
+  await username.fill(`p${persona.name.slice(0, 4)}${stamp}`.replace(/[^a-z0-9]/gi, '').slice(0, 20))
+  await page.locator('input[name="password"]').fill('password123')
+  await page.getByRole('button', { name: 'Register' }).click()
+}
+
+async function requestLocation(page, persona) {
+  if (persona.deny) return
+  const button = page.getByRole('button', { name: /use my location|waiting for location/i })
+  if (await button.isVisible().catch(() => false)) {
+    await button.first().click({ timeout: 4000 }).catch(() => {})
+  }
+}
+
+async function expandPanel(page) {
+  const expand = page.getByRole('button', { name: 'Expand locations' })
+  if (await expand.isVisible().catch(() => false)) await expand.click()
+  await page.locator('.column-item-pin').first().waitFor({ timeout: 8000 })
+}
+
+async function confirmPin(page) {
+  await expandPanel(page)
+  const count = await page.locator('.column-item-pin').count()
+  for (let index = 0; index < count; index += 1) {
+    await expandPanel(page)
+    const confirmations = page.waitForResponse(
+      (response) => response.url().includes('/confirmations') && response.ok(),
+      { timeout: 8000 },
+    ).catch(() => null)
+    await page.locator('.column-item-pin').nth(index).click()
+    await confirmations
+    await page.locator('.pin-confirm-bar').waitFor({ timeout: 8000 }).catch(() => {})
+    await page.waitForFunction(() => {
+      const button = document.querySelector('.pin-confirm-bar button.pin-confirm-action')
+      if (!(button instanceof HTMLButtonElement)) return false
+      const label = button.textContent ?? ''
+      return label.includes('Confirmed this week') || label.includes('Still accurate')
+    }, { timeout: 8000 }).catch(() => {})
+    await page.waitForTimeout(300)
+    const confirm = page.locator('.pin-confirm-bar').getByRole('button', { name: 'Still accurate' })
+    if ((await confirm.isVisible().catch(() => false)) && (await confirm.isEnabled().catch(() => false))) {
+      await confirm.click()
+      await page.waitForTimeout(800)
+      return 'confirmed'
+    }
+    await page.getByRole('button', { name: 'Close pin and return to the list' }).click().catch(() => {})
+  }
+  return 'map'
+}
+
+async function addPin(page) {
+  const spots = [
+    { x: 240, y: 520 },
+    { x: 140, y: 360 },
+    { x: 260, y: 280 },
+    { x: 180, y: 640 },
+    { x: 210, y: 450 },
+  ]
+  await page.getByRole('button', { name: 'Add pin' }).first().click()
+  await page.locator('.map-add-hint').waitFor({ timeout: 5000 })
+  for (const position of spots) {
+    await page.locator('.leaflet-container').click({ position })
+    const title = page.getByLabel('Title')
+    const opened = await title.waitFor({ timeout: 4000 }).then(() => true).catch(() => false)
+    if (!opened) continue
+    const stamp = Date.now().toString().slice(-6)
+    await page.getByLabel('Category').selectOption({ label: 'Other' })
+    await title.fill(`Sim pin ${stamp}`)
+    await page.getByLabel('Details').fill('Simulated pin for the activation check.')
+    const save = page.getByRole('button', { name: /Save pin/ })
+    if (await save.isEnabled().catch(() => false)) {
+      await save.click()
+      await page.getByText(`Sim pin ${stamp}`).first().waitFor({ timeout: 8000 })
+      return 'saved'
+    }
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Add pin' }).first().click()
+    await page.locator('.map-add-hint').waitFor({ timeout: 5000 })
+  }
+  throw new Error('Could not place a pin away from existing pins.')
+}
 
 async function runPersona(browser, persona) {
   const context = await browser.newContext({
@@ -29,32 +129,39 @@ async function runPersona(browser, persona) {
   })
   const page = await context.newPage()
   await page.goto(`${BASE}/?simulated=1`, { waitUntil: 'domcontentloaded' })
-  const landingLogin = page.getByRole('heading', { name: /^log in$/i })
-  if (await landingLogin.isVisible().catch(() => false)) {
-    const stamp = `${Date.now()}`.slice(-6)
-    await page.getByLabel(/username/i).fill(`p${persona.name.slice(0, 4)}${stamp}`.replace(/[^a-z0-9]/gi, '').slice(0, 20))
-    await page.getByLabel(/password/i).fill('password123')
-    await page.getByRole('button', { name: /need an account/i }).click()
-    await page.getByRole('button', { name: /^register$/i }).click()
-    await page.waitForTimeout(800)
-  }
+  await page.locator('input[name="username"], .leaflet-container, .location-gate').first().waitFor({
+    timeout: 15000,
+  })
+  await enterAccount(page, persona)
+  await page.locator('.leaflet-container, .location-gate').first().waitFor({ timeout: 15000 }).catch(() => {})
   if (persona.deny) {
-    await context.clearPermissions()
-  } else {
     const button = page.getByRole('button', { name: /use my location|waiting for location/i })
     if (await button.isVisible().catch(() => false)) {
       await button.first().click({ timeout: 4000 }).catch(() => {})
+      await page.waitForTimeout(1200)
+    }
+  } else {
+    await requestLocation(page, persona)
+    await page.locator('.leaflet-container').waitFor({ timeout: 15000 }).catch(() => {})
+  }
+
+  let stopped = 'unknown'
+  if (persona.action === 'confirm') stopped = await confirmPin(page)
+  else if (persona.action === 'add') stopped = await addPin(page)
+  else {
+    const body = await page.locator('body').innerText()
+    if (persona.action === 'in-app' && /Instagram in-app browsers often block location/i.test(body)) {
+      stopped = 'in-app'
+    } else if (/location is off|allow your location|finding your location/i.test(body)) {
+      stopped = 'location gate'
+    } else if (/still accurate|add pin/i.test(body)) {
+      stopped = 'map'
     }
   }
-  await page.waitForTimeout(2000)
-  const body = await page.locator('body').innerText()
-  const stopped = /location is off|allow your location|finding your location/i.test(body)
-    ? 'location gate'
-    : /still accurate|add pin/i.test(body)
-      ? 'map'
-      : 'unknown'
+
+  const excerpt = (await page.locator('body').innerText()).slice(0, 180).replace(/\s+/g, ' ')
   await context.close()
-  return { persona: persona.name, stopped, excerpt: body.slice(0, 180).replace(/\s+/g, ' ') }
+  return { persona: persona.name, stopped, excerpt }
 }
 
 async function run() {

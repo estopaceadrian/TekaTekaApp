@@ -4,6 +4,7 @@ import type { PhPlace } from './data/phPlaces'
 import { Landing, LoginForm, useAuth, type LoginReason } from './features/auth'
 import {
   distanceKm,
+  loadLocationPanel,
   LocationGate,
   useGeolocation,
   type Coordinates,
@@ -11,6 +12,8 @@ import {
 import {
   BadgeUnlock,
   fetchRewards,
+  loadRewardsPanel,
+  loadWeekPage,
   newBadges,
 } from './features/gamification'
 import type { RewardsView, UserBadge } from './features/gamification'
@@ -21,15 +24,9 @@ import { captureClientError, identifyUser, track } from './features/analytics'
 import './App.css'
 
 const PhBasemap = lazy(() => import('./features/map'))
-const LocationPanel = lazy(() =>
-  import('./features/location/panel').then((module) => ({ default: module.LocationPanel })),
-)
-const WeekPage = lazy(() =>
-  import('./features/gamification/pages').then((module) => ({ default: module.WeekPage })),
-)
-const RewardsPanel = lazy(() =>
-  import('./features/gamification/pages').then((module) => ({ default: module.RewardsPanel })),
-)
+const LocationPanel = lazy(loadLocationPanel)
+const WeekPage = lazy(loadWeekPage)
+const RewardsPanel = lazy(loadRewardsPanel)
 
 function App() {
   const location = useGeolocation()

@@ -1,1 +1,0 @@
-export { LocationPanel } from './LocationPanel'

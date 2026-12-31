@@ -54,6 +54,6 @@ export async function handleAnalyticsRequest(
     if (error instanceof AnalyticsError) return sendJson(res, error.status, { error: error.message })
     if (error instanceof BodyTooLargeError) return sendJson(res, 413, { error: error.message })
     if (error instanceof SyntaxError) return sendJson(res, 400, { error: 'Send valid JSON.' })
-    sendJson(res, 500, { error: 'Could not save the event.' })
+    throw error
   }
 }

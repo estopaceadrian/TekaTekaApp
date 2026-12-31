@@ -41,6 +41,6 @@ export async function handleAdminRequest(
     if (error instanceof AuthError) return sendJson(res, error.status, { error: error.message })
     if (error instanceof SyntaxError) return sendJson(res, 400, { error: 'Send valid JSON.' })
     void readTextBody(req).catch(() => undefined)
-    sendJson(res, 500, { error: 'Something went wrong.' })
+    throw error
   }
 }

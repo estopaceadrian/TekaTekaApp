@@ -38,6 +38,33 @@ function loadLocalEnv() {
 
 loadLocalEnv()
 
+function captureServerError(route: string, message: string) {
+  try {
+    analytics.capture({
+      name: 'server_error',
+      visitorId: 'server_api',
+      properties: { message, route, status: 500 },
+      environment: process.env.NODE_ENV === 'production' ? 'prod' : 'dev',
+    })
+  } catch {
+    // Error capture must not take down the API.
+  }
+}
+
+function runRoute(
+  promise: Promise<unknown>,
+  res: ServerResponse,
+  route: string,
+  message: string,
+) {
+  void promise.catch(() => {
+    captureServerError(route, message)
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: message })
+    }
+  })
+}
+
 const PORT = Number(process.env.PORT ?? 8787)
 const SERVE_STATIC = process.env.SERVE_STATIC === '1'
 const DIST_DIR = path.resolve('dist')
@@ -121,105 +148,114 @@ const server = createServer((req, res) => {
   }
 
   if (url === '/api/events' || url === '/api/funnel') {
-    void handleAnalyticsRequest(req, res, url === '/api/funnel' ? 'funnel' : 'events')
+    runRoute(
+      handleAnalyticsRequest(req, res, url === '/api/funnel' ? 'funnel' : 'events'),
+      res,
+      url,
+      url === '/api/funnel' ? 'Could not load the funnel.' : 'Could not save the event.',
+    )
     return
   }
 
   if (url === '/api/leaderboard') {
-    void handleLeaderboardRequest(req, res)
+    runRoute(handleLeaderboardRequest(req, res), res, '/api/leaderboard', 'Could not load the weekly board.')
     return
   }
 
   if (url === '/api/rewards') {
-    void handleRewardsRequest(req, res)
+    runRoute(handleRewardsRequest(req, res), res, '/api/rewards', 'Could not load rewards.')
     return
   }
 
   if (url === '/api/pin-changelog') {
-    void handlePinChangelogRequest(req, res)
+    runRoute(handlePinChangelogRequest(req, res), res, '/api/pin-changelog', 'Could not load the changelog.')
     return
   }
 
   if (url === '/api/pins') {
-    void handlePinsRequest(req, res).catch(() => {
-      analytics.capture({
-        name: 'server_error',
-        visitorId: 'server_api',
-        properties: { message: 'Could not save or load pins.', route: '/api/pins', status: 500 },
-        environment: process.env.NODE_ENV === 'production' ? 'prod' : 'dev',
-      })
-      if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not save or load pins.' })
-      }
-    })
+    runRoute(handlePinsRequest(req, res), res, '/api/pins', 'Could not save or load pins.')
     return
   }
 
   const authRoute = url.match(/^\/api\/auth\/(login|register|logout|me)$/)
   if (authRoute) {
-    void handleAuthRequest(req, res, authRoute[1] as 'login' | 'register' | 'logout' | 'me')
+    runRoute(
+      handleAuthRequest(req, res, authRoute[1] as 'login' | 'register' | 'logout' | 'me'),
+      res,
+      `/api/auth/${authRoute[1]}`,
+      'Could not sign in.',
+    )
     return
   }
 
   const adminRoute = url.match(/^\/api\/admin\/(review-pins)$/)
   if (adminRoute) {
-    void handleAdminRequest(req, res, adminRoute[1])
+    runRoute(handleAdminRequest(req, res, adminRoute[1]), res, '/api/admin/review-pins', 'Something went wrong.')
     return
   }
 
   const adminAction = url.match(/^\/api\/admin\/(hide-pin|hide-comment)\/([0-9a-f-]{36})$/)
   if (adminAction) {
-    void handleAdminRequest(req, res, adminAction[1], adminAction[2])
+    runRoute(
+      handleAdminRequest(req, res, adminAction[1], adminAction[2]),
+      res,
+      `/api/admin/${adminAction[1]}/:id`,
+      'Something went wrong.',
+    )
     return
   }
 
   if (/^\/api\/pins\/[0-9a-f-]{36}\/(comments|reactions|confirmations|report|votes)$/.test(url)) {
-    void handleSocialRequest(req, res, url)
+    runRoute(handleSocialRequest(req, res, url), res, '/api/pins/:id/social', 'Something went wrong.')
     return
   }
 
   if (/^\/api\/comments\/[0-9a-f-]{36}\/(reactions|report)$/.test(url)) {
-    void handleSocialRequest(req, res, url)
+    runRoute(handleSocialRequest(req, res, url), res, '/api/comments/:id/social', 'Something went wrong.')
     return
   }
 
   const commentImageUpload = url.match(/^\/api\/comments\/([0-9a-f-]{36})\/image$/)
   if (commentImageUpload) {
-    void handleCommentImageUpload(req, res, commentImageUpload[1]).catch(() => {
-      if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not save the comment image.' })
-      }
-    })
+    runRoute(
+      handleCommentImageUpload(req, res, commentImageUpload[1]),
+      res,
+      '/api/comments/:id/image',
+      'Could not save the comment image.',
+    )
     return
   }
 
   const pinUpdate = url.match(/^\/api\/pins\/([0-9a-f-]{36})\/details$/)
   if (pinUpdate) {
-    void handlePinDetailsUpdate(req, res, pinUpdate[1]).catch(() => {
-      if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not update the pin.' })
-      }
-    })
+    runRoute(
+      handlePinDetailsUpdate(req, res, pinUpdate[1]),
+      res,
+      '/api/pins/:id/details',
+      'Could not update the pin.',
+    )
     return
   }
 
   const imageUpload = url.match(/^\/api\/pins\/([0-9a-f-]{36})\/image$/)
   if (imageUpload) {
-    void handlePinImageUpload(req, res, imageUpload[1]).catch(() => {
-      if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not save the pin image.' })
-      }
-    })
+    runRoute(
+      handlePinImageUpload(req, res, imageUpload[1]),
+      res,
+      '/api/pins/:id/image',
+      'Could not save the pin image.',
+    )
     return
   }
 
   const imageRead = url.match(/^\/api\/(?:pin|comment)-images\/([^/]+)$/)
   if (imageRead) {
-    void handlePinImageRead(req, res, imageRead[1]).catch(() => {
-      if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Could not load the image.' })
-      }
-    })
+    runRoute(
+      handlePinImageRead(req, res, imageRead[1]),
+      res,
+      '/api/pin-images/:name',
+      'Could not load the image.',
+    )
     return
   }
 

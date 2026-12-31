@@ -162,7 +162,7 @@ export async function handleSocialRequest(
     if (error instanceof AuthError) return sendJson(res, error.status, { error: error.message })
     if (error instanceof BodyTooLargeError) return sendJson(res, 413, { error: 'Request is too large.' })
     if (error instanceof SyntaxError) return sendJson(res, 400, { error: 'Send valid JSON.' })
-    sendJson(res, 500, { error: 'Something went wrong.' })
+    throw error
   }
 }
 
@@ -235,6 +235,6 @@ export async function handleCommentImageUpload(
   } catch (error) {
     if (error instanceof SocialError) return sendJson(res, error.status, { error: error.message })
     if (error instanceof AuthError) return sendJson(res, error.status, { error: error.message })
-    sendJson(res, 500, { error: 'Could not save the comment image.' })
+    throw error
   }
 }

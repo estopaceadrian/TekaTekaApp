@@ -29,6 +29,6 @@ export async function handleRewardsRequest(req: IncomingMessage, res: ServerResp
     )
   } catch (error) {
     if (error instanceof AuthError) return sendJson(res, error.status, { error: error.message })
-    sendJson(res, 500, { error: 'Could not load rewards.' })
+    throw error
   }
 }

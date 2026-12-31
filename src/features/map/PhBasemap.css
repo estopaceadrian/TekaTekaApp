@@ -150,6 +150,7 @@
   color: var(--text-h);
   font-size: 14px;
   box-shadow: var(--shadow-panel);
+  pointer-events: none;
 }
 
 .map-pin-form {
@@ -309,11 +310,16 @@
     max-height: 96px;
   }
 
-  .map-pin-form,
-  .map-add-hint {
+  .map-pin-form {
     left: 6px;
     right: 6px;
     bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .map-add-hint {
+    left: 6px;
+    right: auto;
+    bottom: auto;
   }
 
   .map-pin-form {
