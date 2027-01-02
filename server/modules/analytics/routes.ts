@@ -17,7 +17,7 @@ export { analytics }
 export async function handleAnalyticsRequest(
   req: IncomingMessage,
   res: ServerResponse,
-  action: 'events' | 'funnel',
+  action: 'events' | 'funnel' | 'errors',
 ) {
   if (handleOptions(req, res)) return
 
@@ -30,6 +30,13 @@ export async function handleAnalyticsRequest(
       return sendJson(res, 200, {
         steps: analytics.funnel(url.searchParams.get('includeSimulated') === '1'),
       })
+    }
+
+    if (action === 'errors') {
+      if (req.method !== 'GET') {
+        throw new AnalyticsError(405, 'Use GET for errors.')
+      }
+      return sendJson(res, 200, { errors: analytics.recentErrors() })
     }
 
     if (req.method !== 'POST') {

@@ -1,6 +1,6 @@
 # TekaTeka
 
-Location-first Philippines map. The visitor allows location, sees the current area, and can confirm or add a nearby pin.
+Location-first Philippines map. The visitor allows location or browses Metro Manila, sees the current area, and can confirm or add a nearby pin.
 
 ## Stack
 - Vite, React, TypeScript, Leaflet, react-leaflet
@@ -13,7 +13,7 @@ Location-first Philippines map. The visitor allows location, sees the current ar
 - Restart the API after schema, shared, or route changes.
 
 ## Design
-PRODUCT.md is the product source of truth. Keep the Maps.me split: header, left panel, map. Copy stays factual and short.
+PRODUCT.md is the product source of truth. Desktop keeps a left rail and map. Phone uses a map with a nearby sheet. Copy stays factual and short.
 
 ## Product quality
 - Fill missing loading, empty, error, and phone states in the same style.
@@ -21,7 +21,7 @@ PRODUCT.md is the product source of truth. Keep the Maps.me split: header, left 
 - At the end of each step, list anything added that was not asked for.
 
 ## Rules (ask before changing these)
-- The map stays closed until the visitor's current area is known.
+- The map opens after the visitor shares location, or after Browse Metro Manila.
 - Pins load only inside the current 20 km area.
 - Confirm and detail updates require visitor coordinates within 20 km.
 - All analytics events are defined in one typed file.

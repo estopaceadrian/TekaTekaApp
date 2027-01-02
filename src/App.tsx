@@ -4,11 +4,11 @@ import type { PhPlace } from './data/phPlaces'
 import { Landing, LoginForm, useAuth, type LoginReason } from './features/auth'
 import {
   distanceKm,
-  loadLocationPanel,
   LocationGate,
   useGeolocation,
   type Coordinates,
 } from './features/location'
+import PhBasemap, { NearbyFeed, type MapLayer } from './features/map'
 import {
   BadgeUnlock,
   fetchRewards,
@@ -20,11 +20,13 @@ import type { RewardsView, UserBadge } from './features/gamification'
 import { PostCard, updatePinDetails, uploadPinImage, usePins, type NewPin } from './features/pins'
 import { usePinSocial } from './features/social'
 import { NEARBY_CONFIRM_KM } from '../shared/config.ts'
-import { captureClientError, identifyUser, track } from './features/analytics'
+import { captureClientError, identifyUser, OperatorPage, track } from './features/analytics'
 import './App.css'
+import './stitch.css'
+import './stitch-components.css'
 
-const PhBasemap = lazy(() => import('./features/map'))
-const LocationPanel = lazy(loadLocationPanel)
+const MAKATI_CENTER: Coordinates = { lat: 14.55138, lng: 121.02068 }
+
 const WeekPage = lazy(loadWeekPage)
 const RewardsPanel = lazy(loadRewardsPanel)
 
@@ -32,9 +34,10 @@ function App() {
   const location = useGeolocation()
   const auth = useAuth()
   const [section, setSection] = useState<AppSection>('map')
+  const [browseCenter, setBrowseCenter] = useState<Coordinates | null>(null)
+  const areaOrigin = location.coords ?? browseCenter
   const {
     pins,
-    changelog,
     error: pinsError,
     addPin,
     pendingPin,
@@ -42,7 +45,7 @@ function App() {
     rememberPin,
     dropPin,
     reloadPins,
-  } = usePins(location.coords, section === 'map')
+  } = usePins(areaOrigin, section === 'map')
   const [selectedPlace, setSelectedPlace] = useState<PhPlace | null>(null)
   const [addingPin, setAddingPin] = useState(false)
   const [draftPin, setDraftPin] = useState<Coordinates | null>(null)
@@ -51,8 +54,10 @@ function App() {
   const [referencePinId, setReferencePinId] = useState<string | null>(null)
   const [showLogin, setShowLogin] = useState(false)
   const [loginReason, setLoginReason] = useState<LoginReason>(null)
-  const [panelExpanded, setPanelExpanded] = useState(
-    () => typeof window === 'undefined' || window.innerWidth > 860,
+  const [feedQuery, setFeedQuery] = useState('')
+  const [feedLayer, setFeedLayer] = useState<MapLayer>('all')
+  const [phoneLayout, setPhoneLayout] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 860,
   )
   const [saveFlash, setSaveFlash] = useState<string | null>(null)
   const [rewards, setRewards] = useState<RewardsView | null>(null)
@@ -64,12 +69,21 @@ function App() {
   const trackedArea = useRef(false)
 
   const selectedPin = pins.find((pin) => pin.id === selectedPinId) ?? null
+  const visiblePins = feedLayer === 'all' || feedLayer === 'spot' ? pins : []
   const referencePin = pins.find((pin) => pin.id === referencePinId) ?? null
   const social = usePinSocial(
     selectedPinId,
     Boolean(selectedPin && !selectedPin.commentsClosed),
     location.coords,
   )
+
+  useEffect(() => {
+    function onResize() {
+      setPhoneLayout(window.innerWidth <= 860)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   useEffect(() => {
     if (!saveFlash) return
@@ -96,7 +110,7 @@ function App() {
 
   useEffect(() => {
     if (!auth.user) return
-    if (!location.coords) {
+    if (!location.coords && !browseCenter) {
       track('location_prompt_shown', { status: location.status })
       if (location.status === 'denied' || location.status === 'unavailable') {
         track('location_denied', { reason: location.status })
@@ -105,9 +119,9 @@ function App() {
     }
     if (trackedArea.current) return
     trackedArea.current = true
-    track('location_granted')
+    if (location.coords) track('location_granted')
     track('map_opened')
-  }, [auth.user, location.coords, location.status])
+  }, [auth.user, browseCenter, location.coords, location.status])
 
   useEffect(() => {
     if (!selectedPinId) return
@@ -175,7 +189,6 @@ function App() {
     }
     setSelectedPinId(id)
     setSelectedPlace(null)
-    if (window.innerWidth <= 860) setPanelExpanded(false)
   }
 
   function openLogin(reason: LoginReason = null) {
@@ -199,6 +212,11 @@ function App() {
       openLogin('add')
       return
     }
+    if (!location.coords) {
+      location.requestLocation()
+      setSaveFlash('Share your location to add a pin.')
+      return
+    }
     beginAddPin()
   }
 
@@ -215,6 +233,13 @@ function App() {
     setAddingPin(false)
     setDraftPin(null)
     setReferencePinId(null)
+  }
+
+  const showOperator =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ops') === '1'
+
+  if (showOperator) {
+    return <OperatorPage />
   }
 
   if (auth.loading) {
@@ -243,12 +268,13 @@ function App() {
     )
   }
 
-  if (!location.coords) {
+  if (!areaOrigin) {
     return (
       <LocationGate
         status={location.status}
         user={auth.user}
         onRequestLocation={location.requestLocation}
+        onBrowseMetroManila={() => setBrowseCenter(MAKATI_CENTER)}
         onLogout={() => void auth.logout()}
       />
     )
@@ -360,6 +386,7 @@ function App() {
   }
 
   async function openRewards() {
+    setSaveFlash(null)
     setSection('rewards')
     setRewardsLoading(true)
     setRewardsError(null)
@@ -374,6 +401,7 @@ function App() {
   }
 
   function changeSection(next: AppSection) {
+    setSaveFlash(null)
     if (next === 'rewards') {
       void openRewards()
       return
@@ -383,11 +411,6 @@ function App() {
 
   return (
     <div className="app-shell">
-      {saveFlash ? (
-        <p className="app-flash" role="status">
-          {saveFlash}
-        </p>
-      ) : null}
       <AppHeader
         user={auth.user}
         rewards={rewards}
@@ -400,6 +423,12 @@ function App() {
         onOpenRewards={() => void openRewards()}
         onSectionChange={changeSection}
       />
+
+      {saveFlash ? (
+        <p className="app-flash" role="status">
+          {saveFlash}
+        </p>
+      ) : null}
 
       {unlockedBadges.length > 0 ? (
         <BadgeUnlock badges={unlockedBadges} onClose={() => setUnlockedBadges([])} />
@@ -466,57 +495,69 @@ function App() {
       ) : null}
 
       {section === 'map' ? (
-      <div className="workspace">
-        <aside
-          className={panelExpanded ? 'side-panel is-expanded' : 'side-panel'}
-          aria-label="Your location"
-        >
-          <Suspense fallback={<div className="column-loading">Loading cities…</div>}>
-          <LocationPanel
-            origin={location.coords}
-            pins={pins}
-            changelog={changelog}
+      <div className="workspace stitch-workspace">
+        {phoneLayout ? null : (
+        <aside className="map-rail" aria-label="Nearby places">
+          <NearbyFeed
+            origin={areaOrigin}
+            pins={visiblePins}
             pinsError={pinsError}
-            adding={addingPin}
-            addingPin={addingPin}
+            query={feedQuery}
+            layer={feedLayer}
             selectedPlaceId={selectedPlace?.id ?? null}
             selectedPinId={selectedPinId}
-            highlightPinId={addingPin ? referencePinId : selectedPinId}
-            expanded={panelExpanded}
-            onToggleExpanded={() => {
-              setPanelExpanded((open) => !open)
-            }}
-            onStartAdd={startAddingPin}
-            onCancelAdd={cancelAddingPin}
+            onQueryChange={setFeedQuery}
+            onLayerChange={setFeedLayer}
             onSelectPlace={(place) => {
               setSelectedPlace(place)
-              if (place) setSelectedPinId(null)
+              setSelectedPinId(null)
             }}
             onSelectPin={focusPin}
-            onClearPin={() => setSelectedPinId(null)}
-            viewerUsername={auth.user?.username ?? null}
           />
-          </Suspense>
         </aside>
+        )}
+
+        {phoneLayout && !addingPin && !selectedPinId ? (
+        <div className="map-phone-bar">
+          <NearbyFeed
+            origin={areaOrigin}
+            pins={visiblePins}
+            pinsError={pinsError}
+            query={feedQuery}
+            layer={feedLayer}
+            selectedPlaceId={selectedPlace?.id ?? null}
+            selectedPinId={selectedPinId}
+            part="controls"
+            onQueryChange={setFeedQuery}
+            onLayerChange={setFeedLayer}
+            onSelectPlace={(place) => {
+              setSelectedPlace(place)
+              setSelectedPinId(null)
+            }}
+            onSelectPin={focusPin}
+          />
+        </div>
+        ) : null}
 
         <section className="map-panel" aria-label="Philippines basemap">
           <Suspense fallback={<div className="map-fallback">Loading Philippines map…</div>}>
             <PhBasemap
               userLocation={location.coords}
+              areaCenter={areaOrigin}
               userAccuracyMeters={location.accuracyMeters}
               selectedPlace={
                 selectedPlace
                   ? { lat: selectedPlace.lat, lng: selectedPlace.lng }
                   : null
               }
-              pins={pins}
+              pins={visiblePins}
               pendingPin={pendingPin}
               draftPin={draftPin}
               addingPin={addingPin}
               selectedPinId={selectedPinId}
               referencePinId={referencePinId}
               referencePin={referencePin}
-              layoutKey={panelExpanded ? 'expanded' : 'collapsed'}
+              layoutKey={feedLayer}
               onMapClick={(coords) => {
                 setDraftPin(coords)
               }}
@@ -526,6 +567,18 @@ function App() {
               onSavePin={savePin}
             />
           </Suspense>
+          {selectedPlace && !selectedPin && !addingPin ? (
+            <article className="place-card">
+              <p className="place-card-kicker">Selected place</p>
+              <h2>{selectedPlace.name}</h2>
+              <p>
+                {selectedPlace.province}
+                {areaOrigin
+                  ? ` · ${distanceKm(areaOrigin, selectedPlace).toFixed(1)} km`
+                  : ''}
+              </p>
+            </article>
+          ) : null}
           {!addingPin && !selectedPin && !nearbyDismissed
             ? (() => {
                 const nearbyPin = pins
@@ -566,7 +619,7 @@ function App() {
               <PostCard
                 key={selectedPin.id}
                 pin={selectedPin}
-                origin={location.coords}
+                origin={areaOrigin}
                 user={auth.user}
                 comments={social.comments}
                 reactions={social.reactions}
@@ -597,6 +650,29 @@ function App() {
             </div>
           ) : null}
         </section>
+
+        {phoneLayout && !addingPin && !selectedPinId ? (
+        <section className="map-sheet" aria-label="Nearby list">
+          <div className="map-sheet-handle" aria-hidden="true" />
+          <NearbyFeed
+            origin={areaOrigin}
+            pins={visiblePins}
+            pinsError={pinsError}
+            query={feedQuery}
+            layer={feedLayer}
+            selectedPlaceId={selectedPlace?.id ?? null}
+            selectedPinId={selectedPinId}
+            part="list"
+            onQueryChange={setFeedQuery}
+            onLayerChange={setFeedLayer}
+            onSelectPlace={(place) => {
+              setSelectedPlace(place)
+              setSelectedPinId(null)
+            }}
+            onSelectPin={focusPin}
+          />
+        </section>
+        ) : null}
       </div>
       ) : null}
     </div>

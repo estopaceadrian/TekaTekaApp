@@ -12,6 +12,7 @@
     "test": "node --test server/core/*.test.ts server/modules/gamification/*.test.ts server/modules/auth/*.test.ts server/modules/pins/*.test.ts server/modules/images/*.test.ts server/modules/social/*.test.ts server/modules/admin/*.test.ts server/modules/analytics/*.test.ts",
     "test:activation": "node scripts/activation-check.mjs",
     "test:personas": "node scripts/persona-runs.mjs",
+    "seed:activation": "node scripts/seed-activation.mjs",
     "preview": "vite preview",
     "start": "SERVE_STATIC=1 node server/index.ts"
   },
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.98.0",
+    "playwright": "^1.66.1",
     "typescript": "~7.1.2",
     "vite": "^8.4.5"
   }

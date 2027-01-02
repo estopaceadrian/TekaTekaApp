@@ -31,12 +31,11 @@ export function AppHeader({
   return (
     <header className="topbar">
       <a className="brand" href="/">
-        <span className="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28">
-            <circle cx="16" cy="16" r="15" fill="#1f8a4c" />
+        <span className="brand-mark stitch-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18">
             <path
-              d="M16 7.5c-3.4 0-6.1 2.6-6.1 5.9 0 4.4 6.1 11.1 6.1 11.1s6.1-6.7 6.1-11.1c0-3.3-2.7-5.9-6.1-5.9zm0 8.1a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"
-              fill="#fff"
+              d="M12 3.2c-3.1 0-5.6 2.4-5.6 5.4 0 4 5.6 10.2 5.6 10.2s5.6-6.2 5.6-10.2c0-3-2.5-5.4-5.6-5.4zm0 7.4a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"
+              fill="currentColor"
             />
           </svg>
         </span>

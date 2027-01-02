@@ -4,7 +4,7 @@ TekaTeka is a location-first Philippines map. It is for people in the Philippine
 
 ## The one flow
 1. **Enter.** The landing asks for a username and password → `signed_up` or `logged_in`. The password is stored as a hash.
-2. **Allow location.** The gate asks for location → `location_prompt_shown`. Grant → `location_granted`. Deny or fail → `location_denied`. The map stays closed until the current area is known.
+2. **Allow location.** The gate asks for location → `location_prompt_shown`. Grant → `location_granted`. Deny or fail → `location_denied`. The visitor can also browse Metro Manila.
 3. **See the current area.** The map opens within 20 km of the visitor → `map_opened`. The panel names the nearest city or municipality.
 4. **Open a nearby pin.** The pin card opens → `pin_opened`.
 5. **Confirm or add.** Still accurate → `pin_confirmed`. New pin → `pin_saved`.
@@ -12,9 +12,9 @@ TekaTeka is a location-first Philippines map. It is for people in the Philippine
 Activation: first `pin_confirmed` or `pin_saved` in the current 20 km area.
 
 ## Features
-**Location gate.** Header plus **Allow your location** and **Use my location**. Locating, denied, and unavailable each have their own copy. Denied and unavailable show device steps. In-app browsers (Facebook, Instagram, TikTok, LINE, Viber) warn to open Safari or Chrome. Retry stays on the gate. No country-wide map.
+**Location gate.** Header plus **Allow your location**, **Use my location**, and **Browse Metro Manila**. Locating, denied, and unavailable each have their own copy. Denied and unavailable show device steps. In-app browsers (Facebook, Instagram, TikTok, LINE, Viber) warn to open Safari or Chrome. Retry stays on the gate.
 
-**Map and panel.** After location, the map opens street-level on the visitor, pan-limited to the Philippines, scoped to 20 km. **My location** returns there. Header sections: **Map**, **This week**, **Rewards**. Left panel: current place, **Find city**, province → nearby cities → pins in each city, **Pins to confirm**, changelog. Desktop panel stays open. Phone panel starts as a slim rail and expands. Pins refresh every 15 seconds and pause while the tab is hidden.
+**Map and panel.** After location or Browse Metro Manila, the map opens street-level, pan-limited to the current 20 km area. **My location** returns there. Header sections: **Map**, **This week**, **Rewards**. Search, layer chips (**All layers**, **Routes**, **Alerts**, **Spots**), and the nearby list sit in the desktop rail and the phone sheet. Route and alert layers stay empty until that data exists. Pins refresh every 15 seconds and pause while the tab is hidden.
 
 **Pins.** `GET /api/pins?lat=&lng=&radiusKm=20` returns only pins in the current area. Same place name within 200 m shows as one item. Click a pin or list row to open the card: category, title, photo, details, author, distance, time added, votes, confirm, reactions, comments. Comments and replies can take a reaction. A comment or reply can include one photo.
 
@@ -33,7 +33,7 @@ Activation: first `pin_confirmed` or `pin_saved` in the current 20 km area.
 **Reliability.** Writes send an `Idempotency-Key`. A retry with the same key returns the first answer, so a lost vote response does not toggle the vote. The browser times out API calls, retries safe reads and keyed writes with backoff, and stops calling a failing API for a short time. Pin list and changelog reads use a 5 second cache that clears on pin writes. `GET /api/health` checks the database. `GET /api/metrics` reports latency, traffic, errors, and in-flight requests.
 
 ## Rules that shape the design
-- Map closed until the current area is known. Pins, confirm, and detail updates stay inside 20 km.
+- Map opens after location or Browse Metro Manila. Pins, confirm, and detail updates stay inside 20 km.
 - One typed events file. No coordinates in analytics payloads.
 - Product numbers live in `shared/config.ts`.
 - Copy stays factual and short. Loading, empty, error, and phone states match the same style.

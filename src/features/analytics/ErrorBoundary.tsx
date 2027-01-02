@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.failed) {
       return (
-        <main className="location-gate">
+        <main className="error-page">
           <h1>The map hit an error</h1>
           <p>Reload the page to try again.</p>
         </main>

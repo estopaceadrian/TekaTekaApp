@@ -53,7 +53,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 24px 16px 40px;
+  padding: 32px 24px 40px;
 }
 
 .brand {
@@ -61,7 +61,7 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  color: #1b1f27;
+  color: var(--text-h);
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -77,7 +77,7 @@
 
 .topbar-note {
   margin: 0 0 0 auto;
-  color: #5c6573;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -93,6 +93,10 @@
   gap: 12px;
   padding: 32px 20px 48px;
   text-align: center;
+}
+
+.landing .login-form {
+  gap: 12px;
 }
 
 .landing-mark {
@@ -120,7 +124,7 @@
   position: relative;
   width: min(380px, 100%);
   margin-top: 8px;
-  padding: 18px;
+  padding: 24px;
   border: 2px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
@@ -148,7 +152,7 @@
 .login-scrim {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: var(--z-dialog);
   display: grid;
   place-items: center;
   padding: 24px;
@@ -534,10 +538,10 @@
 
 .nearby-confirm-banner {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  z-index: 500;
+  top: 24px;
+  left: 24px;
+  right: 24px;
+  z-index: var(--z-map-card);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -726,11 +730,11 @@
 .post-card-anchor {
   position: absolute;
   inset: 0;
-  z-index: 520;
+  z-index: var(--z-map-popout);
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
-  padding: 12px 108px 12px 12px;
+  padding: 24px;
   pointer-events: none;
 }
 
@@ -1013,7 +1017,7 @@
   gap: 8px;
   margin: 12px 16px;
   padding: 12px;
-  border: 2px solid #d5e0ec;
+  border: 2px solid var(--border);
   border-radius: 16px;
   background: var(--accent-soft);
 }
@@ -1059,7 +1063,7 @@
 .next-step-meta {
   font-size: 13px;
   font-weight: 600;
-  color: #e8eef6;
+  color: #fff;
 }
 
 .next-step-more {
@@ -1403,8 +1407,8 @@
 }
 
 .primary-button:disabled {
-  background: #a8b9cc;
-  box-shadow: 0 4px 0 #8ea0b4;
+  background: var(--border-strong);
+  box-shadow: none;
   cursor: default;
 }
 
@@ -1623,16 +1627,31 @@
 
 .rewards-page .rewards-head {
   position: static;
-  margin: 0 0 20px;
-  padding: 0 0 16px;
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xl);
+  padding: 0 0 var(--space-lg);
+  background: transparent;
 }
 
 .rewards-page h1 {
-  margin: 0 0 6px;
+  margin: 0;
   color: var(--text-h);
   font-size: 28px;
   line-height: 1.15;
   letter-spacing: -0.03em;
+}
+
+.rewards-page .rewards-scoreboard {
+  gap: var(--space-sm);
+}
+
+.rewards-page .rewards-score {
+  line-height: 1.15;
+}
+
+.rewards-page .rewards-lead {
+  line-height: 1.35;
 }
 
 .rewards-head {
@@ -1687,9 +1706,10 @@
   gap: 12px;
   align-items: start;
   margin: 0 0 16px;
-  padding: 14px;
+  padding: 16px;
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  background: var(--surface);
 }
 
 .rewards-next .rewards-section-title {
@@ -1701,7 +1721,7 @@
 }
 
 .rewards-section-title {
-  margin: 20px 0 10px;
+  margin: var(--space-xl) 0 var(--space-md);
   color: var(--text-h);
   font-size: 14px;
   font-weight: 700;
@@ -1711,16 +1731,16 @@
 .rewards-earn {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
 }
 
 .rewards-earn li {
-  padding: 4px 8px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: var(--surface-raised);
+  background: var(--surface-muted);
   color: var(--text-h);
   font-size: 12px;
   font-weight: 700;
@@ -1736,14 +1756,14 @@
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .rewards-tile {
   display: grid;
   gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--border);
+  padding: 16px;
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--surface);
 }
@@ -1754,8 +1774,7 @@
 }
 
 .rewards-tile.is-earned {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: var(--success-soft);
 }
 
 .rewards-tile .rewards-name {
@@ -1782,8 +1801,8 @@
 
 .rewards-progress {
   display: grid;
-  gap: 2px;
-  margin-top: 6px;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
 }
 
 .rewards-progress-title {
@@ -1846,20 +1865,19 @@
 }
 
 .app-flash {
-  position: fixed;
-  top: calc(var(--topbar-height, 56px) + 10px);
-  left: 50%;
-  z-index: 40;
-  margin: 0;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: var(--success);
-  box-shadow: 0 8px 24px rgba(20, 108, 58, 0.22);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
+  position: relative;
+  z-index: var(--z-flash);
+  width: min(640px, calc(100% - 40px));
+  margin: 8px auto 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  transform: translateX(-50%);
+  text-align: center;
   pointer-events: none;
 }
 
@@ -1879,20 +1897,22 @@
 }
 
 .week-leaderboard.is-page .week-leaderboard-head {
-  gap: 6px;
-  margin-bottom: 16px;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
 }
 
 .week-leaderboard.is-page .week-leaderboard-list {
-  gap: 2px;
-  padding: 8px;
-  border: 1px solid var(--border);
+  gap: 8px;
+  padding: 12px;
+  border: 0;
   border-radius: 16px;
   background: var(--surface);
+  box-shadow: var(--shadow-soft);
 }
 
 .week-leaderboard.is-page .week-leaderboard-title {
   font-size: 28px;
+  line-height: 1.15;
   letter-spacing: -0.03em;
 }
 
@@ -1951,12 +1971,14 @@
   gap: 10px;
   align-items: center;
   padding: 6px 8px;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-muted);
   font-size: 13px;
 }
 
 .week-leaderboard-row.is-you {
-  background: var(--accent-soft);
+  background: var(--success-soft);
   color: var(--accent-ink);
 }
 
@@ -2005,7 +2027,7 @@
 .pin-form label {
   display: grid;
   gap: 6px;
-  color: #171b22;
+  color: var(--text-h);
   font-size: 13px;
   font-weight: 700;
 }
@@ -2067,7 +2089,7 @@
 
 .pin-hint {
   margin: 0;
-  color: #4d5664;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -2119,7 +2141,7 @@
   list-style: none;
   margin: 6px 0 0 10px;
   padding: 0 0 0 12px;
-  border-left: 1px solid #e6e8ee;
+  border-left: 1px solid var(--border);
   display: grid;
   gap: 8px;
 }
@@ -2139,7 +2161,7 @@
   margin-top: 4px;
   border: 0;
   background: none;
-  color: #3d4654;
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -2220,13 +2242,13 @@
   width: 100%;
   border: 0;
   background: transparent;
-  color: #171b22;
+  color: var(--text-h);
   font: inherit;
   outline: none;
 }
 
 .search input::placeholder {
-  color: #6a7382;
+  color: var(--muted-soft);
 }
 
 .place-name {
@@ -2244,7 +2266,7 @@
 
 .empty {
   margin: 18px 0;
-  color: #4d5664;
+  color: var(--muted);
 }
 
 .map-panel {
@@ -2261,8 +2283,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 18px;
-  background: #dce7ef;
-  color: #3d4654;
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .ph-basemap {
@@ -2306,9 +2328,6 @@
   }
 
   .nearby-confirm-banner {
-    top: 8px;
-    left: 64px;
-    right: 8px;
     align-items: flex-start;
     flex-wrap: wrap;
   }
@@ -2327,7 +2346,7 @@
     top: 0;
     left: 0;
     bottom: 0;
-    z-index: 600;
+    z-index: var(--z-phone-sheet);
     width: 52px;
   }
 
@@ -2354,14 +2373,14 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "brand actions";
     gap: 8px 12px;
-    padding: 8px 14px;
+    padding: 12px 20px;
   }
 
   .topbar:has(.section-nav) {
     grid-template-areas:
       "brand actions"
       "nav nav";
-    padding-bottom: 0;
+    padding: 12px 20px 8px;
   }
 
   .topbar .brand {
@@ -2375,7 +2394,8 @@
 
   .section-nav {
     grid-area: nav;
-    padding: 0 0 10px;
+    gap: 8px;
+    padding: 0;
     overflow-x: auto;
   }
 
@@ -2404,8 +2424,8 @@
   }
 
   .post-card-anchor {
-    align-items: flex-end;
-    padding: 8px 8px max(12px, env(safe-area-inset-bottom)) 58px;
+    align-items: stretch;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
   }
 
   .side-panel.is-expanded ~ .map-panel .post-card-anchor {
@@ -2430,11 +2450,6 @@
   }
 
   .sheet-grab {
-    display: block;
-    width: 44px;
-    height: 5px;
-    margin: 0 auto 4px;
-    border-radius: 999px;
-    background: var(--border-strong);
+    display: none;
   }
 }

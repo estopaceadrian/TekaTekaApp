@@ -1,16 +1,5 @@
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 
-const require = createRequire(import.meta.url)
-
-function loadPlaywright() {
-  try {
-    return require('playwright')
-  } catch {
-    return require('/Users/adrianestopace/.npm/_npx/e41f203b7505f1fb/node_modules/playwright')
-  }
-}
-
-const playwright = loadPlaywright()
 const BASE = process.env.TEKATEKA_URL ?? 'http://127.0.0.1:5173'
 const DAGUPAN = { latitude: 16.043, longitude: 120.333 }
 
@@ -52,22 +41,20 @@ async function requestLocation(page, persona) {
   }
 }
 
-async function expandPanel(page) {
-  const expand = page.getByRole('button', { name: 'Expand locations' })
-  if (await expand.isVisible().catch(() => false)) await expand.click()
-  await page.locator('.column-item-pin').first().waitFor({ timeout: 8000 })
+async function waitForPins(page) {
+  await page.locator('[data-feed-kind="pin"]').first().waitFor({ timeout: 8000 })
 }
 
 async function confirmPin(page) {
-  await expandPanel(page)
-  const count = await page.locator('.column-item-pin').count()
+  await waitForPins(page)
+  const count = await page.locator('[data-feed-kind="pin"]').count()
   for (let index = 0; index < count; index += 1) {
-    await expandPanel(page)
+    await waitForPins(page)
     const confirmations = page.waitForResponse(
       (response) => response.url().includes('/confirmations') && response.ok(),
       { timeout: 8000 },
     ).catch(() => null)
-    await page.locator('.column-item-pin').nth(index).click()
+    await page.locator('[data-feed-kind="pin"]').nth(index).click()
     await confirmations
     await page.locator('.pin-confirm-bar').waitFor({ timeout: 8000 }).catch(() => {})
     await page.waitForFunction(() => {
@@ -90,12 +77,17 @@ async function confirmPin(page) {
 
 async function addPin(page) {
   const spots = [
-    { x: 240, y: 520 },
-    { x: 140, y: 360 },
-    { x: 260, y: 280 },
-    { x: 180, y: 640 },
-    { x: 210, y: 450 },
+    { x: 70, y: 250 },
+    { x: 300, y: 280 },
+    { x: 80, y: 520 },
+    { x: 290, y: 560 },
+    { x: 180, y: 400 },
   ]
+  await page.locator('.leaflet-container').waitFor({ timeout: 15000 })
+  const zoomOut = page.locator('.leaflet-control-zoom-out')
+  for (let step = 0; step < 3; step += 1) {
+    if (await zoomOut.isVisible().catch(() => false)) await zoomOut.click()
+  }
   await page.getByRole('button', { name: 'Add pin' }).first().click()
   await page.locator('.map-add-hint').waitFor({ timeout: 5000 })
   for (const position of spots) {
@@ -104,13 +96,15 @@ async function addPin(page) {
     const opened = await title.waitFor({ timeout: 4000 }).then(() => true).catch(() => false)
     if (!opened) continue
     const stamp = Date.now().toString().slice(-6)
+    const pinTitle = `E2E stall ${stamp}`
     await page.getByLabel('Category').selectOption({ label: 'Other' })
-    await title.fill(`Sim pin ${stamp}`)
+    await title.fill(pinTitle)
     await page.getByLabel('Details').fill('Simulated pin for the activation check.')
     const save = page.getByRole('button', { name: /Save pin/ })
     if (await save.isEnabled().catch(() => false)) {
+      await save.scrollIntoViewIfNeeded()
       await save.click()
-      await page.getByText(`Sim pin ${stamp}`).first().waitFor({ timeout: 8000 })
+      await page.getByText(pinTitle).first().waitFor({ timeout: 8000 })
       return 'saved'
     }
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -142,7 +136,12 @@ async function runPersona(browser, persona) {
     }
   } else {
     await requestLocation(page, persona)
-    await page.locator('.leaflet-container').waitFor({ timeout: 15000 }).catch(() => {})
+    try {
+      await page.locator('.leaflet-container').waitFor({ timeout: 15000 })
+    } catch {
+      const excerpt = (await page.locator('body').innerText()).slice(0, 240).replace(/\s+/g, ' ')
+      throw new Error(`${persona.name} did not open the map: ${excerpt}`)
+    }
   }
 
   let stopped = 'unknown'
@@ -165,7 +164,7 @@ async function runPersona(browser, persona) {
 }
 
 async function run() {
-  const browser = await playwright.chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true })
   const reports = []
   for (const persona of personas) {
     reports.push(await runPersona(browser, persona))

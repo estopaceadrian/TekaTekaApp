@@ -192,7 +192,9 @@ export function PinForm({
       </label>
       {imagePreview ? (
         <img className="pin-image-preview" src={imagePreview} alt="Selected pin photo" />
-      ) : null}
+      ) : (
+        <p className="pin-hint">A photo of this place helps others confirm it.</p>
+      )}
       {pendingPin ? (
         <p className="pin-hint">The pin is saved. Retry the photo to finish.</p>
       ) : null}

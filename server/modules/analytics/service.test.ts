@@ -49,6 +49,25 @@ describe('analytics service', () => {
     )
   })
 
+  it('lists recent client and server errors', () => {
+    const analytics = setup()
+    analytics.capture({
+      name: 'client_error',
+      visitorId: 'visitor_err',
+      properties: { message: 'Map failed', route: '/' },
+    })
+    analytics.capture({
+      name: 'server_error',
+      visitorId: 'server_api',
+      properties: { message: 'Could not load pins.', route: '/api/pins', status: 500 },
+    })
+    const errors = analytics.recentErrors()
+    assert.equal(errors.length, 2)
+    assert.equal(errors[0]?.name, 'server_error')
+    assert.equal(errors[0]?.route, '/api/pins')
+    assert.equal(errors[1]?.message, 'Map failed')
+  })
+
   it('keeps simulated visitors out of the default funnel', () => {
     const analytics = setup()
     analytics.capture({

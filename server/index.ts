@@ -147,12 +147,17 @@ const server = createServer((req, res) => {
     return
   }
 
-  if (url === '/api/events' || url === '/api/funnel') {
+  if (url === '/api/events' || url === '/api/funnel' || url === '/api/errors') {
+    const action = url === '/api/funnel' ? 'funnel' : url === '/api/errors' ? 'errors' : 'events'
     runRoute(
-      handleAnalyticsRequest(req, res, url === '/api/funnel' ? 'funnel' : 'events'),
+      handleAnalyticsRequest(req, res, action),
       res,
       url,
-      url === '/api/funnel' ? 'Could not load the funnel.' : 'Could not save the event.',
+      action === 'funnel'
+        ? 'Could not load the funnel.'
+        : action === 'errors'
+          ? 'Could not load errors.'
+          : 'Could not save the event.',
     )
     return
   }

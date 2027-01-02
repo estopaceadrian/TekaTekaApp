@@ -17,3 +17,18 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start app
+        run: |
+          SERVE_STATIC=1 node server/index.ts &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API did not become healthy."
+          exit 1
+      - run: node scripts/seed-activation.mjs
+      - run: TEKATEKA_URL=http://127.0.0.1:8787 npm run test:activation
+      - run: TEKATEKA_URL=http://127.0.0.1:8787 npm run test:personas

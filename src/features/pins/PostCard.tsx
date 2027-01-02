@@ -149,6 +149,37 @@ export function PostCard({
         </label>
       ) : null}
       {photoError ? <p className="form-error">{photoError}</p> : null}
+      <div className="pin-confirm-stack">
+        {confirmQuestion && onConfirmQuestion ? (
+          <div ref={questionRef}>
+            <ConfirmQuestion onAnswer={onConfirmQuestion} />
+          </div>
+        ) : null}
+        <p className="pin-confirm-evidence">
+          {pin.imageUrl
+            ? 'Check the photo. Confirm if this place is still accurate.'
+            : 'No photo on this pin. Confirm from the details if the place is still accurate.'}
+        </p>
+        <PinConfirmBar
+          authorId={pin.authorId}
+          user={user}
+          stats={confirmations}
+          busy={confirmBusy}
+          toast={confirmToast}
+          nearby={nearby}
+          changing={changing}
+          onConfirm={() => void onConfirmPin()}
+          onChanged={() => {
+            if (!user) {
+              onLogin('update')
+              return
+            }
+            setDraftDetails(pin.details)
+            setChanging(true)
+          }}
+          onLogin={() => onLogin('confirm')}
+        />
+      </div>
       {changing ? (
         <form
           className="pin-change-form"
@@ -213,32 +244,6 @@ export function PostCard({
         onVote={(value) => void onVotePin(value)}
         onLogin={() => onLogin('vote')}
       />
-      <div className="pin-confirm-stack">
-        {confirmQuestion && onConfirmQuestion ? (
-          <div ref={questionRef}>
-            <ConfirmQuestion onAnswer={onConfirmQuestion} />
-          </div>
-        ) : null}
-        <PinConfirmBar
-          authorId={pin.authorId}
-          user={user}
-          stats={confirmations}
-          busy={confirmBusy}
-          toast={confirmToast}
-          nearby={nearby}
-          changing={changing}
-          onConfirm={() => void onConfirmPin()}
-          onChanged={() => {
-            if (!user) {
-              onLogin('update')
-              return
-            }
-            setDraftDetails(pin.details)
-            setChanging(true)
-          }}
-          onLogin={() => onLogin('confirm')}
-        />
-      </div>
       <div className="post-card-social">
         <ReactionBar
           reactions={reactions}

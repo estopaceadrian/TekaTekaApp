@@ -32,6 +32,7 @@ type MapFocus = {
 
 type PhBasemapProps = {
   userLocation: Coordinates | null
+  areaCenter?: Coordinates | null
   userAccuracyMeters: number | null
   selectedPlace: Coordinates | null
   pins: SharedPin[]
@@ -80,14 +81,19 @@ function ScopeMapToArea({
   const lat = center.lat
   const lng = center.lng
   const opened = useRef(false)
+  const lastCenter = useRef({ lat, lng })
 
   useEffect(() => {
     map.invalidateSize({ animate: false })
     map.setMaxBounds(areaBounds)
     map.setMinZoom(AREA_MIN_ZOOM)
-    if (!opened.current) {
+    const jumped =
+      Math.abs(lastCenter.current.lat - lat) > 0.05 ||
+      Math.abs(lastCenter.current.lng - lng) > 0.05
+    if (!opened.current || jumped) {
       map.setView([lat, lng], AREA_ZOOM, { animate: false })
       opened.current = true
+      lastCenter.current = { lat, lng }
     }
   }, [areaBounds, lat, lng, map])
 
@@ -174,22 +180,23 @@ function FollowFocus({
   return null
 }
 
-function MapNavigate({ userLocation }: { userLocation: Coordinates | null }) {
+function MapNavigate({ target }: { target: Coordinates | null }) {
   const map = useMap()
 
-  if (!userLocation) return null
+  if (!target) return null
 
   return (
     <div className="map-navigate">
       <button
         type="button"
+        aria-label="Recenter on my location"
         onClick={() => {
           const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
           if (reduceMotion) {
-            map.setView([userLocation.lat, userLocation.lng], AREA_ZOOM, { animate: false })
+            map.setView([target.lat, target.lng], AREA_ZOOM, { animate: false })
             return
           }
-          map.flyTo([userLocation.lat, userLocation.lng], AREA_ZOOM, {
+          map.flyTo([target.lat, target.lng], AREA_ZOOM, {
             duration: 0.55,
             easeLinearity: 0.2,
           })
@@ -250,6 +257,7 @@ function MapPin({
 
 export default function PhBasemap({
   userLocation,
+  areaCenter = null,
   userAccuracyMeters,
   selectedPlace,
   pins,
@@ -266,10 +274,11 @@ export default function PhBasemap({
   onCancelAdd,
   onSavePin,
 }: PhBasemapProps) {
-  const [startLocation] = useState(userLocation)
-  const areaCenter = userLocation ?? startLocation
-  const areaLat = areaCenter?.lat
-  const areaLng = areaCenter?.lng
+  const mapCenter = areaCenter ?? userLocation
+  const [startLocation] = useState(mapCenter)
+  const scopedCenter = mapCenter ?? startLocation
+  const areaLat = scopedCenter?.lat
+  const areaLng = scopedCenter?.lng
   const areaBounds = useMemo(
     () =>
       areaLat != null && areaLng != null
@@ -289,15 +298,23 @@ export default function PhBasemap({
         ? { ...selectedPlace, zoom: PLACE_ZOOM }
         : null
 
-  if (!areaCenter) {
+  if (!scopedCenter) {
     return null
   }
 
   return (
-    <div className="map-stage">
+    <div
+      className={[
+        'map-stage',
+        selectedPinId && !addingPin ? 'is-pin-open' : '',
+        addingPin && draftPin ? 'is-form-open' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <MapContainer
         className="ph-basemap"
-        center={[areaCenter.lat, areaCenter.lng]}
+        center={[scopedCenter.lat, scopedCenter.lng]}
         zoom={AREA_ZOOM}
         minZoom={AREA_MIN_ZOOM}
         maxBounds={areaBounds}
@@ -307,18 +324,20 @@ export default function PhBasemap({
       >
         <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} noWrap />
         <KeepMapSized layoutKey={layoutKey} />
-        <ScopeMapToArea areaBounds={areaBounds} center={areaCenter} />
+        <ScopeMapToArea areaBounds={areaBounds} center={scopedCenter} />
         <FollowFocus focus={focus} focusKey={`${addingPin}:${referencePinId ?? ''}:${selectedPinId ?? ''}`} />
-        {selectedPinId && !addingPin ? null : <MapNavigate userLocation={userLocation} />}
+        {selectedPinId && !addingPin ? null : (
+          <MapNavigate target={userLocation ?? scopedCenter} />
+        )}
         <MapClickCapture enabled={addingPin} onMapClick={onMapClick} />
         {userLocation && userAccuracyMeters != null && userAccuracyMeters > 0 ? (
           <Circle
             center={[userLocation.lat, userLocation.lng]}
             radius={userAccuracyMeters}
             pathOptions={{
-              color: '#1a73e8',
+              color: '#005533',
               weight: 1,
-              fillColor: '#1a73e8',
+              fillColor: '#005533',
               fillOpacity: 0.12,
             }}
           />
@@ -326,15 +345,15 @@ export default function PhBasemap({
         {userLocation ? (
           <MapPin
             position={userLocation}
-            color="#1a73e8"
+            color="#005533"
             interactive={!addingPin}
             zIndexOffset={1000}
           />
         ) : null}
         {selectedPlace ? (
-          <MapPin position={selectedPlace} color="#5b4dff" interactive={!addingPin} />
+          <MapPin position={selectedPlace} color="#00696d" interactive={!addingPin} />
         ) : null}
-        {draftPin ? <MapPin position={draftPin} color="#d97706" label="New pin" /> : null}
+        {draftPin ? <MapPin position={draftPin} color="#904d00" label="New pin" /> : null}
         {pins.map((pin) => (
           <SharedMapPin
             key={pin.id}
@@ -400,7 +419,7 @@ function SharedMapPin({
   interactive: boolean
   onSelect: (id: string) => void
 }) {
-  const color = selected ? '#b45309' : referenced ? '#4a6f9c' : '#d97706'
+  const color = selected ? '#904d00' : referenced ? '#00696d' : '#136f46'
   const icon = useMemo(
     () => pinIcon(color, pin.title, selected || referenced),
     [color, pin.title, selected, referenced],

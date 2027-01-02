@@ -1,64 +1,64 @@
 ---
 version: alpha
 name: TekaTeka
-description: Location-first Philippines map with a Maps.me split of header, left panel, and map.
+description: Location-first Philippines map with Stitch location entry and a nearby rail or sheet.
 colors:
-  primary: "#4a6f9c"
-  primary-hover: "#3d5f87"
-  primary-ink: "#314f6e"
-  primary-soft: "#edf2f7"
-  brand: "#2a7a4b"
-  success: "#146c3a"
-  success-soft: "#e7f6ec"
-  xp: "#8a6500"
-  xp-soft: "#fff4cc"
-  danger: "#8b3650"
-  danger-soft: "#faf4f6"
-  danger-border: "#e8d2d9"
-  text: "#3d4654"
-  text-strong: "#171b22"
-  muted: "#5c6573"
-  muted-soft: "#6a7382"
-  bg: "#f4f6f8"
+  primary: "#005533"
+  primary-hover: "#136f46"
+  primary-ink: "#005533"
+  primary-soft: "#eaf7ef"
+  brand: "#136f46"
+  success: "#136f46"
+  success-soft: "#c0ffd6"
+  xp: "#904d00"
+  xp-soft: "#ffdcc3"
+  danger: "#ba1a1a"
+  danger-soft: "#ffdad6"
+  danger-border: "#ffdad6"
+  text: "#3f4942"
+  text-strong: "#131e19"
+  muted: "#3f4942"
+  muted-soft: "#6f7a71"
+  bg: "#f0fcf5"
   surface: "#ffffff"
-  surface-muted: "#f7f8fb"
-  surface-raised: "#f3f4f7"
-  border: "#e6e8ee"
-  border-strong: "#cfd5e2"
+  surface-muted: "#eaf7ef"
+  surface-raised: "#e4f1e9"
+  border: "#bec9bf"
+  border-strong: "#6f7a71"
   on-primary: "#ffffff"
 typography:
   display:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontFamily: "Mulish, Instrument Sans, sans-serif"
     fontSize: 40px
     fontWeight: 700
     lineHeight: 1
-    letterSpacing: -0.04em
+    letterSpacing: -0.02em
   headline:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
-    fontSize: 28px
+    fontFamily: "Mulish, Instrument Sans, sans-serif"
+    fontSize: 34px
     fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: -0.03em
+    lineHeight: 1.18
+    letterSpacing: -0.02em
   title:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
-    fontSize: 18px
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: -0.03em
-  body:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontFamily: "Instrument Sans, Segoe UI, sans-serif"
     fontSize: 16px
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: 0
+  body:
+    fontFamily: "Instrument Sans, Segoe UI, sans-serif"
+    fontSize: 15px
     fontWeight: 400
     lineHeight: 1.45
   label:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontFamily: "Instrument Sans, Segoe UI, sans-serif"
     fontSize: 14px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.3
   meta:
-    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontFamily: "Source Code Pro, ui-monospace, monospace"
     fontSize: 12px
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: 1.35
 rounded:
   sm: 10px
@@ -181,16 +181,16 @@ components:
 
 **Creative North Star: "The Local Street Map"**
 
-TekaTeka is a practical Philippines map for someone standing in a place and checking what is nearby. The home surface is a Maps.me split: a short header, a left location panel, and a large street map. After login, the header also switches **Map**, **This week**, and **Rewards**. The side panel stays about the visitor’s current area.
+TekaTeka is a practical Philippines map for someone standing in a place and checking what is nearby. After login, the location gate offers **Use my location** or **Browse Metro Manila**. Desktop keeps a left rail and map. Phone uses search over the map and a nearby sheet. The header still switches **Map**, **This week**, and **Rewards**.
 
-The visual system is cool, quiet, and dense enough to scan. White panels sit on a pale gray page. One slate-blue action color carries primary buttons, the next confirm step, and the current section. Map green is reserved for the TekaTeka mark. Amber marks EXP. Copy stays factual and short.
+The visual system follows the Stitch screens: green paper, white surfaces, pill controls, and one deep green action color. Copy stays factual and short.
 
 **Key Characteristics:**
-- Maps.me split: header, left panel, map
-- One primary action color, used for the next useful step
-- Chunky press buttons with a hard ledge
-- Source Sans 3 throughout
-- Location, pins, and changelog stay in the side panel; weekly rank and badges are separate sections
+- Location entry card over a quiet map wash
+- Desktop rail and phone sheet for nearby places
+- Pill buttons and layer chips
+- Mulish headlines and Instrument Sans body
+- Weekly rank and badges stay separate sections
 
 ## Colors
 

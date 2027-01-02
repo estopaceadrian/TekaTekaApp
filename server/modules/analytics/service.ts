@@ -29,6 +29,13 @@ export function createAnalyticsService(db: DatabaseSync) {
     FROM analytics_events
     WHERE name = ? AND (? = 1 OR simulated = 0)
   `)
+  const recentErrorsQuery = db.prepare(`
+    SELECT name, properties, environment, simulated, created_at AS createdAt
+    FROM analytics_events
+    WHERE name IN ('client_error', 'server_error')
+    ORDER BY created_at DESC, rowid DESC
+    LIMIT ?
+  `)
 
   return {
     capture(input: {
@@ -65,6 +72,33 @@ export function createAnalyticsService(db: DatabaseSync) {
       return FUNNEL_STEPS.map((name) => {
         const row = funnelCount.get(name, includeSimulated ? 1 : 0) as { count: number }
         return { name, visitors: Number(row.count) }
+      })
+    },
+
+    recentErrors(limit = 20) {
+      const rows = recentErrorsQuery.all(Math.min(Math.max(limit, 1), 50)) as Array<{
+        name: string
+        properties: string
+        environment: string
+        simulated: number
+        createdAt: string
+      }>
+      return rows.map((row) => {
+        let properties: Record<string, unknown> = {}
+        try {
+          properties = JSON.parse(row.properties) as Record<string, unknown>
+        } catch {
+          properties = {}
+        }
+        return {
+          name: row.name,
+          message: typeof properties.message === 'string' ? properties.message : '',
+          route: typeof properties.route === 'string' ? properties.route : '',
+          status: typeof properties.status === 'number' ? properties.status : null,
+          environment: row.environment,
+          simulated: row.simulated === 1,
+          createdAt: row.createdAt,
+        }
       })
     },
   }

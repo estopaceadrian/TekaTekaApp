@@ -1,17 +1,7 @@
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 
-const require = createRequire(import.meta.url)
-
-function loadPlaywright() {
-  try {
-    return require('playwright')
-  } catch {
-    return require('/Users/adrianestopace/.npm/_npx/e41f203b7505f1fb/node_modules/playwright')
-  }
-}
-
-const playwright = loadPlaywright()
 const BASE = process.env.TEKATEKA_URL ?? 'http://127.0.0.1:5173'
+const API = process.env.TEKATEKA_API ?? 'http://127.0.0.1:8787'
 const DAGUPAN = { latitude: 16.043, longitude: 120.333 }
 
 async function waitForEntry(page) {
@@ -40,11 +30,7 @@ async function grantLocation(page) {
 }
 
 async function openPin(page) {
-  const expand = page.getByRole('button', { name: 'Expand locations' })
-  if (await expand.isVisible().catch(() => false)) {
-    await expand.click()
-  }
-  const row = page.locator('.column-item-pin').first()
+  const row = page.locator('[data-feed-kind="pin"]').first()
   if (await row.count()) {
     await row.click({ timeout: 5000 })
     return
@@ -77,7 +63,7 @@ async function confirmIfPossible(page) {
 }
 
 async function run() {
-  const browser = await playwright.chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({
     geolocation: DAGUPAN,
     permissions: ['geolocation'],
@@ -88,7 +74,7 @@ async function run() {
   await waitForEntry(page)
   await signInOrRegister(page)
   await grantLocation(page)
-  await page.getByRole('heading', { name: /Dagupan|City|here/i }).first().waitFor({ timeout: 10000 }).catch(() => {})
+  await page.getByRole('heading', { name: /Around /i }).first().waitFor({ timeout: 10000 }).catch(() => {})
   const confirmations = page.waitForResponse(
     (response) => response.url().includes('/confirmations') && response.ok(),
     { timeout: 8000 },
@@ -97,7 +83,7 @@ async function run() {
   await confirmations
   const confirmed = await confirmIfPossible(page)
 
-  const funnel = await fetch('http://127.0.0.1:8787/api/funnel?includeSimulated=1').then((res) =>
+  const funnel = await fetch(`${API}/api/funnel?includeSimulated=1`).then((res) =>
     res.json(),
   )
   const opened = Array.isArray(funnel?.steps)
