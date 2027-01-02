@@ -7,6 +7,7 @@ type LocationGateProps = {
   onRequestLocation: () => void
   onBrowseMetroManila: () => void
   onLogout?: () => void
+  onLogin?: () => void
 }
 
 function inAppBrowserName(userAgent: string): string | null {
@@ -130,6 +131,7 @@ export function LocationGate({
   onRequestLocation,
   onBrowseMetroManila,
   onLogout,
+  onLogin,
 }: LocationGateProps) {
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent
   const inApp = inAppBrowserName(userAgent)
@@ -166,6 +168,10 @@ export function LocationGate({
           {user && onLogout ? (
             <button type="button" className="secondary-button" onClick={onLogout}>
               Log out
+            </button>
+          ) : onLogin ? (
+            <button type="button" className="secondary-button" onClick={onLogin}>
+              Log in
             </button>
           ) : null}
         </div>

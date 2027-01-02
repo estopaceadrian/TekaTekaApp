@@ -8,6 +8,7 @@ export type LoginReason =
   | 'react'
   | 'comment'
   | 'report'
+  | 'rewards'
   | null
 
 type LoginFormProps = {
@@ -25,7 +26,8 @@ function loginLede(reason: LoginReason, mode: 'login' | 'register') {
   if (reason === 'react') return 'Log in to react.'
   if (reason === 'comment') return 'Log in to comment.'
   if (reason === 'report') return 'Log in to report.'
-  return 'Sign in to keep your score and confirm local pins.'
+  if (reason === 'rewards') return 'Log in to see rewards.'
+  return 'Log in to rate, add a pin, or comment.'
 }
 
 export function LoginForm({ reason = null, onLogin, onRegister }: LoginFormProps) {

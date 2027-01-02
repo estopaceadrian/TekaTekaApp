@@ -14,16 +14,22 @@ const personas = [
     userAgent: 'Mozilla/5.0 Instagram 300.0.0.0',
   },
   { name: 'signed-in-confirm', geo: DAGUPAN, deny: false, action: 'confirm', login: true },
-  { name: 'signed-in-add', geo: DAGUPAN, deny: false, action: 'add' },
+  { name: 'signed-in-add', geo: DAGUPAN, deny: false, action: 'add', login: true },
 ]
 
 async function enterAccount(page, persona) {
+  if (!persona.login && persona.action !== 'add' && persona.action !== 'confirm') return
   const username = page.locator('input[name="username"]')
+  if (!(await username.isVisible().catch(() => false))) {
+    const headerLogin = page.getByRole('button', { name: 'Log in' }).first()
+    if (await headerLogin.isVisible().catch(() => false)) await headerLogin.click()
+  }
   if (!(await username.isVisible().catch(() => false))) return
   if (persona.login) {
     await username.fill('demo')
     await page.locator('input[name="password"]').fill('password123')
     await page.locator('form').getByRole('button', { name: 'Log in' }).click()
+    await page.locator('.login-dialog').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
     return
   }
   const stamp = `${Date.now()}`.slice(-6)
@@ -31,6 +37,7 @@ async function enterAccount(page, persona) {
   await username.fill(`p${persona.name.slice(0, 4)}${stamp}`.replace(/[^a-z0-9]/gi, '').slice(0, 20))
   await page.locator('input[name="password"]').fill('password123')
   await page.getByRole('button', { name: 'Register' }).click()
+  await page.locator('.login-dialog').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
 }
 
 async function requestLocation(page, persona) {
@@ -126,7 +133,6 @@ async function runPersona(browser, persona) {
   await page.locator('input[name="username"], .leaflet-container, .location-gate').first().waitFor({
     timeout: 15000,
   })
-  await enterAccount(page, persona)
   await page.locator('.leaflet-container, .location-gate').first().waitFor({ timeout: 15000 }).catch(() => {})
   if (persona.deny) {
     const button = page.getByRole('button', { name: /use my location|waiting for location/i })
@@ -142,6 +148,7 @@ async function runPersona(browser, persona) {
       const excerpt = (await page.locator('body').innerText()).slice(0, 240).replace(/\s+/g, ' ')
       throw new Error(`${persona.name} did not open the map: ${excerpt}`)
     }
+    await enterAccount(page, persona)
   }
 
   let stopped = 'unknown'

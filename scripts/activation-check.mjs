@@ -12,13 +12,22 @@ async function waitForEntry(page) {
 
 async function signInOrRegister(page) {
   const username = page.locator('input[name="username"]')
+  if (!(await username.isVisible().catch(() => false))) {
+    const loginConfirm = page.getByRole('button', { name: 'Log in to confirm' })
+    if (await loginConfirm.isVisible().catch(() => false)) {
+      await loginConfirm.click()
+    } else {
+      const headerLogin = page.getByRole('button', { name: 'Log in' }).first()
+      if (await headerLogin.isVisible().catch(() => false)) await headerLogin.click()
+    }
+  }
   if (!(await username.isVisible().catch(() => false))) return
   const stamp = Date.now().toString().slice(-8)
   await page.getByRole('tab', { name: 'Create account' }).click()
   await username.fill(`sim${stamp}`)
   await page.locator('input[name="password"]').fill('password123')
   await page.getByRole('button', { name: 'Register' }).click()
-  await page.locator('.leaflet-container, .location-gate').first().waitFor({ timeout: 15000 })
+  await page.locator('.login-dialog').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
 }
 
 async function grantLocation(page) {
@@ -47,7 +56,11 @@ async function waitForConfirmBar(page) {
     const button = document.querySelector('.pin-confirm-bar button.pin-confirm-action')
     if (!(button instanceof HTMLButtonElement)) return false
     const label = button.textContent ?? ''
-    return label.includes('Confirmed this week') || label.includes('Still accurate')
+    return (
+      label.includes('Confirmed this week') ||
+      label.includes('Still accurate') ||
+      label.includes('Log in to confirm')
+    )
   }, { timeout: 8000 }).catch(() => {})
   await page.waitForTimeout(300)
 }
@@ -72,7 +85,6 @@ async function run() {
   const page = await context.newPage()
   await page.goto(`${BASE}/?simulated=1`, { waitUntil: 'domcontentloaded' })
   await waitForEntry(page)
-  await signInOrRegister(page)
   await grantLocation(page)
   await page.getByRole('heading', { name: /Around /i }).first().waitFor({ timeout: 10000 }).catch(() => {})
   const confirmations = page.waitForResponse(
@@ -81,6 +93,7 @@ async function run() {
   ).catch(() => null)
   await openPin(page)
   await confirmations
+  await signInOrRegister(page)
   const confirmed = await confirmIfPossible(page)
 
   const funnel = await fetch(`${API}/api/funnel?includeSimulated=1`).then((res) =>

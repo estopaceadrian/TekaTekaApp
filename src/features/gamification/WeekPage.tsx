@@ -2,7 +2,7 @@ import { useLeaderboard } from './useLeaderboard'
 import { WeekLeaderboard } from './WeekLeaderboard'
 
 type WeekPageProps = {
-  username: string
+  username: string | null
 }
 
 export function WeekPage({ username }: WeekPageProps) {

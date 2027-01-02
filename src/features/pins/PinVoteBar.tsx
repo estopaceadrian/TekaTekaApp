@@ -65,7 +65,7 @@ export function PinVoteBar({
 }
 
 function voteHint(user: PublicUser | null, isAuthor: boolean, score: number) {
-  if (!user) return 'Downvote if this pin is outdated, wrong, or harmful. At 0 the pin is removed.'
+  if (!user) return 'Log in to vote.'
   if (isAuthor) return 'Others can upvote, or downvote if this pin is outdated, wrong, or harmful.'
   if (score <= 1) return 'One more downvote can remove this pin. Downvote only if it is outdated, wrong, or harmful.'
   return 'Downvote if this pin is outdated, wrong, or harmful. At 0 the pin is removed.'

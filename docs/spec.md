@@ -3,16 +3,15 @@
 TekaTeka is a location-first Philippines map. It is for people in the Philippines who open a browser and need to see their current area and nearby pins. Product source of truth: `PRODUCT.md`. Rules: `AGENTS.md`. Design: Maps.me split — header, left panel, map.
 
 ## The one flow
-1. **Enter.** The landing asks for a username and password → `signed_up` or `logged_in`. The password is stored as a hash.
-2. **Allow location.** The gate asks for location → `location_prompt_shown`. Grant → `location_granted`. Deny or fail → `location_denied`. The visitor can also browse Metro Manila.
-3. **See the current area.** The map opens within 20 km of the visitor → `map_opened`. The panel names the nearest city or municipality.
-4. **Open a nearby pin.** The pin card opens → `pin_opened`.
-5. **Confirm or add.** Still accurate → `pin_confirmed`. New pin → `pin_saved`.
+1. **Allow location.** The gate asks for location → `location_prompt_shown`. Grant → `location_granted`. Deny or fail → `location_denied`. The visitor can also browse Metro Manila. Login is not required to open the map.
+2. **See the current area.** The map opens within 20 km of the visitor → `map_opened`. The panel names the nearest city or municipality.
+3. **Open a nearby pin.** The pin card opens → `pin_opened`. Guests can read the pin, votes, and comments.
+4. **Rate, pin, or comment.** Vote, add a pin, or comment → login dialog → `signed_up` or `logged_in`. Still accurate → `pin_confirmed`. New pin → `pin_saved`.
 
 Activation: first `pin_confirmed` or `pin_saved` in the current 20 km area.
 
 ## Features
-**Location gate.** Header plus **Allow your location**, **Use my location**, and **Browse Metro Manila**. Locating, denied, and unavailable each have their own copy. Denied and unavailable show device steps. In-app browsers (Facebook, Instagram, TikTok, LINE, Viber) warn to open Safari or Chrome. Retry stays on the gate.
+**Location gate.** Header plus **Allow your location**, **Use my location**, **Browse Metro Manila**, and **Log in**. Locating, denied, and unavailable each have their own copy. Denied and unavailable show device steps. In-app browsers (Facebook, Instagram, TikTok, LINE, Viber) warn to open Safari or Chrome. Retry stays on the gate.
 
 **Map and panel.** After location or Browse Metro Manila, the map opens street-level, pan-limited to the current 20 km area. **My location** returns there. Header sections: **Map**, **This week**, **Rewards**. Search, layer chips (**All layers**, **Routes**, **Alerts**, **Spots**), and the nearby list sit in the desktop rail and the phone sheet. Route and alert layers stay empty until that data exists. Pins refresh every 15 seconds and pause while the tab is hidden.
 
@@ -24,7 +23,7 @@ Activation: first `pin_confirmed` or `pin_saved` in the current 20 km area.
 
 **Votes.** Each pin starts at 3. Signed-in visitor votes once: upvote +1, downvote −1. The card shows upvote, score, and downvote in one row. At 0 the pin leaves the map and the changelog says **Removed due to votes**.
 
-**Landing.** First screen. Username 3–20 characters and password 8+. **Log in** or **Create account**. The map stays closed until the account is signed in and the current area is known.
+**Login.** Guests can use location, the map, pins, and **This week**. **Log in** or **Create account** opens when the visitor rates, adds a pin, comments, or opens **Rewards**. Username 3–20 characters and password 8+. The map stays closed until the current area is known.
 
 **Accounts, EXP, badges.** Username 3–20 characters, password 8+. The API stores a scrypt hash, not the password. Session cookie HttpOnly, SameSite=Lax, 7 days. EXP: +10 pin, +5 photo, +2 confirm. Header shows EXP, badge count, next badge. **Rewards** is its own section: 20 badges from Pathfinder at 10 EXP to TekaTeka ace at 1000 EXP. Badges stay. **This week** is its own section and ranks pins, photos, and confirms since Tuesday 6:00 Manila.
 
@@ -61,9 +60,9 @@ Events live in `shared/analytics/events.ts`. Browser `track()` and server `captu
 | `client_error` | browser | `message`, `route` |
 | `server_error` | API 5xx | `message`, `route`, `status` |
 
-Funnel: `signed_up` → `location_prompt_shown` → `location_granted` → `map_opened` → `pin_opened` → `pin_confirmed` or `pin_saved`.
+Funnel: `location_prompt_shown` → `location_granted` → `map_opened` → `pin_opened` → `pin_confirmed` or `pin_saved`. `signed_up` and `logged_in` fire when a guest logs in to rate, add a pin, or comment.
 
-Drop-off to watch: location never granted; map open and no pin; Still accurate opens login and the visitor leaves.
+Drop-off to watch: location never granted; map open and no pin; vote, add, or comment opens login and the visitor leaves.
 
 Flag, later: `nearby-confirm-km`, default 0.2, fall back to config if unread. Experiment, later: nearby prompt at 0.2 km vs 0.5 km, metric `pin_confirmed`. Survey: the one confirm question above.
 

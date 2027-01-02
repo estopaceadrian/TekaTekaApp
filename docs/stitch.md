@@ -12,7 +12,7 @@ Product rules stay in `PRODUCT.md` and `docs/spec.md`. This file is the screen s
 4. Generate desktop first, then the phone variant of the same screen.
 5. Do not add streaks, mascots, a country catalog, or a weekly board in the side panel.
 
-Shared chrome after login and location:
+Shared chrome after location:
 
 - Header row: TekaTeka mark and name on the left. EXP pill, badge count, next badge, and **Log out** on the right.
 - Section row: **Map**, **This week**, **Rewards**.
@@ -22,16 +22,16 @@ Sample place: Dagupan City. Sample account: demo, 2 EXP, 0 of 20 badges, next ba
 
 ---
 
-## 1. Landing
+## 1. Login
 
-Log in or create an account for TekaTeka. The map stays closed until the visitor is signed in.
+Guests can open location and the map. Log in or create an account to rate, add a pin, or comment.
 
 **PLATFORM:** Web, desktop and phone
 
 **PAGE STRUCTURE:**
 1. **Page:** Centered stack on cool paper. No map.
 2. **Brand:** Green pin mark, then **TekaTeka**.
-3. **Lede:** Log in or create an account. The map opens after your area is known.
+3. **Lede:** Log in to rate, add a pin, or comment.
 4. **Form:** Tabs **Log in** and **Create account**. Username, password with show/hide, primary **Log in**.
 5. **Register state:** Same form, username hint **3–20 letters, numbers, or underscore.**, primary **Register**.
 

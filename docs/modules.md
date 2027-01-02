@@ -13,7 +13,7 @@ Each module owns one job. Other code imports the module `index.ts`, not its inne
 | Module | Job | Public entry |
 |---|---|---|
 | `analytics` | `track()`, visitor id, simulated flag, error capture | `index.ts` |
-| `auth` | landing, username, hashed password, session user | `index.ts` |
+| `auth` | login dialog, username, hashed password, session user | `index.ts` |
 | `location` | gate, geolocation, 20 km places, panel | `index.ts`; `loadLocationPanel()` after the area is known |
 | `map` | Leaflet basemap, pin markers, add-pin click | `index.ts` |
 | `pins` | pin list, card, form, confirm question, photos | `index.ts` |

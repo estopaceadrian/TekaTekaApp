@@ -41,7 +41,7 @@ export function AppHeader({
         </span>
         TekaTeka
       </a>
-      {user && section && onSectionChange ? (
+      {section && onSectionChange ? (
         <nav className="section-nav" aria-label="App sections">
           {SECTIONS.map((item) => (
             <button

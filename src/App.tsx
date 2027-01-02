@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AppHeader, type AppSection } from './components/AppHeader'
 import type { PhPlace } from './data/phPlaces'
-import { Landing, LoginForm, useAuth, type LoginReason } from './features/auth'
+import { LoginForm, useAuth, type LoginReason } from './features/auth'
 import {
   distanceKm,
   LocationGate,
@@ -109,7 +109,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!auth.user) return
+    if (auth.loading) return
     if (!location.coords && !browseCenter) {
       track('location_prompt_shown', { status: location.status })
       if (location.status === 'denied' || location.status === 'unavailable') {
@@ -121,7 +121,7 @@ function App() {
     trackedArea.current = true
     if (location.coords) track('location_granted')
     track('map_opened')
-  }, [auth.user, browseCenter, location.coords, location.status])
+  }, [auth.loading, browseCenter, location.coords, location.status])
 
   useEffect(() => {
     if (!selectedPinId) return
@@ -223,9 +223,18 @@ function App() {
   function finishLogin() {
     identifyUser()
     const resumeAdd = loginReason === 'add'
+    const resumeRewards = loginReason === 'rewards'
     setShowLogin(false)
     setLoginReason(null)
-    if (resumeAdd) beginAddPin()
+    if (resumeAdd) {
+      if (!location.coords) {
+        location.requestLocation()
+        setSaveFlash('Share your location to add a pin.')
+        return
+      }
+      beginAddPin()
+    }
+    if (resumeRewards) void openRewards()
   }
 
   function cancelAddingPin() {
@@ -253,30 +262,62 @@ function App() {
     )
   }
 
-  if (!auth.user) {
-    return (
-      <Landing
-        onLogin={async (username, password) => {
-          await auth.login(username, password)
-          identifyUser()
-        }}
-        onRegister={async (username, password) => {
-          await auth.register(username, password)
-          track('signed_up')
-        }}
-      />
-    )
-  }
+  const loginDialog =
+    showLogin && !auth.user ? (
+      <div
+        className="login-scrim"
+        role="presentation"
+        onClick={closeLogin}
+      >
+        <div
+          className="login-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="login-dialog-title"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="icon-button login-dialog-close"
+            aria-label="Close"
+            onClick={closeLogin}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path
+                d="M6.4 5.3 12 10.9l5.6-5.6 1.1 1.1-5.6 5.6 5.6 5.6-1.1 1.1L12 13.1l-5.6 5.6-1.1-1.1 5.6-5.6-5.6-5.6z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <LoginForm
+            reason={loginReason}
+            onLogin={async (username, password) => {
+              await auth.login(username, password)
+              finishLogin()
+            }}
+            onRegister={async (username, password) => {
+              await auth.register(username, password)
+              track('signed_up')
+              finishLogin()
+            }}
+          />
+        </div>
+      </div>
+    ) : null
 
   if (!areaOrigin) {
     return (
-      <LocationGate
-        status={location.status}
-        user={auth.user}
-        onRequestLocation={location.requestLocation}
-        onBrowseMetroManila={() => setBrowseCenter(MAKATI_CENTER)}
-        onLogout={() => void auth.logout()}
-      />
+      <>
+        <LocationGate
+          status={location.status}
+          user={auth.user}
+          onRequestLocation={location.requestLocation}
+          onBrowseMetroManila={() => setBrowseCenter(MAKATI_CENTER)}
+          onLogout={() => void auth.logout()}
+          onLogin={() => openLogin()}
+        />
+        {loginDialog}
+      </>
     )
   }
 
@@ -403,6 +444,10 @@ function App() {
   function changeSection(next: AppSection) {
     setSaveFlash(null)
     if (next === 'rewards') {
+      if (!auth.user) {
+        openLogin('rewards')
+        return
+      }
       void openRewards()
       return
     }
@@ -420,7 +465,13 @@ function App() {
           setSection('map')
           void auth.logout()
         }}
-        onOpenRewards={() => void openRewards()}
+        onOpenRewards={() => {
+          if (!auth.user) {
+            openLogin('rewards')
+            return
+          }
+          void openRewards()
+        }}
         onSectionChange={changeSection}
       />
 
@@ -434,51 +485,11 @@ function App() {
         <BadgeUnlock badges={unlockedBadges} onClose={() => setUnlockedBadges([])} />
       ) : null}
 
-      {showLogin && !auth.user ? (
-        <div
-          className="login-scrim"
-          role="presentation"
-          onClick={closeLogin}
-        >
-          <div
-            className="login-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="login-dialog-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="icon-button login-dialog-close"
-              aria-label="Close"
-              onClick={closeLogin}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path
-                  d="M6.4 5.3 12 10.9l5.6-5.6 1.1 1.1-5.6 5.6 5.6 5.6-1.1 1.1L12 13.1l-5.6 5.6-1.1-1.1 5.6-5.6-5.6-5.6z"
-                  fill="currentColor"
-                />
-              </svg>
-            </button>
-            <LoginForm
-              reason={loginReason}
-              onLogin={async (username, password) => {
-                await auth.login(username, password)
-                finishLogin()
-              }}
-              onRegister={async (username, password) => {
-                await auth.register(username, password)
-                track('signed_up')
-                finishLogin()
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
+      {loginDialog}
 
-      {section === 'week' && auth.user ? (
+      {section === 'week' ? (
         <Suspense fallback={<main className="section-page"><p>Loading this week…</p></main>}>
-          <WeekPage username={auth.user.username} />
+          <WeekPage username={auth.user?.username ?? null} />
         </Suspense>
       ) : null}
 
